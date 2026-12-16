@@ -320,6 +320,16 @@ class PullCoordinator(QObject):
             self._pool.start(worker)
         return True
 
+    def cancel(self) -> None:
+        """
+        Drops the jobs that have not started, for shutting down.
+
+        Returns:
+            None
+        """
+
+        self._pool.clear()
+
     def wait(self, timeout_ms: int = 120_000) -> bool:
         """
         Blocks until the batch is done.

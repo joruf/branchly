@@ -287,6 +287,10 @@ put a commit title into Branchly and, when you allow it, to commit and upload.
 | `branchly-cli commit -m "Title" file1 file2` | Commits exactly these files, with `--push` uploads too |
 | `branchly-cli push` | Uploads the waiting commits |
 
+When earlier commits are waiting that would go out too, the command refuses until
+`--all` is given. The single-file program for Windows cannot serve
+`branchly-cli`; that needs the installation from source.
+
 A suggestion never replaces what you typed yourself, and *Discard* removes it.
 The command works only with projects in your list and never shows your token. The
 switches stop a tool from doing more than you meant; they do not protect against

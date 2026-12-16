@@ -133,6 +133,17 @@ class WindowTests(unittest.TestCase):
 
             self.assertEqual([False, False], asked)
 
+    def test_no_action_starts_on_a_project_being_updated(self) -> None:
+        with temp_repo() as repo:
+            window = self._window()
+            _outcome, entry = window._registry.add(repo.root)
+            window._auto_pull_keys = {entry.key}
+            ran: list[bool] = []
+
+            started = window._start_task(entry, "tasks.saving", lambda: ran.append(True), lambda _r: None)
+
+            self.assertEqual((False, []), (started, ran))
+
     def test_news_on_the_server_is_pulled_only_with_the_switch(self) -> None:
         for switch in (False, True):
             with self.subTest(switch=switch), temp_repo_pair() as (mine, other, _server):

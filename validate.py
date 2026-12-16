@@ -35,7 +35,7 @@ WAVES = [
     [
         ("structure", PY + " .claude/hooks/dev_standard_hook.py doctor"),
         ("format", None, "ruff format reports 99 files on the existing code, ruff 0.16.8, 2026-12-16"),
-        ("lint", None, "ruff check reports 46 findings on the existing code, ruff 0.16.8, 2026-12-16"),
+        ("lint", APP_PY + " scripts/lint.py"),
         ("types", None, "no type checker among the project's dependencies"),
         ("audit", None, "no vulnerability scanner among the project's dependencies"),
         ("sast", None, "no security analyser beyond the ruff rules counted under lint"),

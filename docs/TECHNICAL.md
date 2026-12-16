@@ -160,7 +160,7 @@ gelten nur bei ausdrücklichem `true`.
 
 Der Online-Teil nutzt `git ls-remote`. Das ist rein lesend: ein automatischer Scan
 kann die Refs des Nutzers nicht bewegen. `fetch` und `pull` laufen nur auf
-ausdrücklichen Wunsch.
+ausdrücklichen Wunsch oder wenn `auto_pull` eingeschaltet ist.
 
 ### Alle Projekte auf einmal holen
 

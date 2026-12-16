@@ -297,6 +297,10 @@ selbst committen und hochladen.
 | `branchly-cli commit -m "Titel" datei1 datei2` | Committet genau diese Dateien, mit `--push` samt Upload |
 | `branchly-cli push` | Lädt die wartenden Commits hoch |
 
+Warten schon ältere Commits, die mit hochgingen, lehnt der Befehl ab, bis
+`--all` dabeisteht. Die Windows-Einzeldatei kann `branchly-cli` nicht bedienen,
+dafür braucht es die Installation aus dem Quelltext.
+
 Ein Vorschlag ersetzt nie, was du selbst getippt hast, und lässt sich mit
 *Verwerfen* entfernen. Der Befehl arbeitet nur mit Projekten aus deiner Liste und
 zeigt dein Token nie an. Die Schalter verhindern, dass ein Werkzeug mehr tut als

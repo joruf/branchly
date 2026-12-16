@@ -875,6 +875,20 @@ def finish_executable_update() -> None:
     if str(old) in entry:
         install_desktop_entry()
 
+    # The command for AI tools names the program file too.
+    from services import ai_cli
+
+    try:
+        launcher = ai_cli.launcher_path().read_text(encoding="utf-8")
+    except OSError:
+        launcher = ""
+    if str(old) in launcher:
+        try:
+            ai_cli.install_launcher()
+        except OSError:
+            # The old program stays, so the command keeps working until next start.
+            return
+
     try:
         old.unlink(missing_ok=True)
     except OSError:

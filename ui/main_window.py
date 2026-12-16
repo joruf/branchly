@@ -195,6 +195,9 @@ class MainWindow(QMainWindow):
         self._ai_applied: dict[str, tuple[str, str]] = {}
         # Projects the running background pull has moved so far.
         self._auto_pulled = 0
+        # Projects it has not finished yet. No action of the user's may start on
+        # one of them, or two git processes would write to the same folder.
+        self._auto_pull_keys: set[str] = set()
         self._state: RepositoryState | None = None
         self._github = GitHubClient(token_store.load() if settings.github_enabled else "")
         # The sidebar badge is fetched here rather than in the panel: it has to
@@ -1389,6 +1392,11 @@ class MainWindow(QMainWindow):
                 action under way, which is then said in the status bar.
         """
 
+        if entry.key in self._auto_pull_keys:
+            self.statusBar().showMessage(
+                i18n.t("tasks.busy", name=entry.name, action=i18n.t("tasks.pulling")), 5000
+            )
+            return False
         started = self._tasks.submit(
             entry.key,
             label_key,
@@ -2820,7 +2828,7 @@ class MainWindow(QMainWindow):
             None
         """
 
-        if self._scans.is_running:
+        if self._scans.is_running or self._auto_pulls.is_running:
             self.statusBar().showMessage(i18n.t("pull_all.busy"), 4000)
             return
         scan_key = entries[0].key if entries is not None and len(entries) == 1 else ""
@@ -3747,6 +3755,7 @@ class MainWindow(QMainWindow):
         ]
         if waiting and not self._auto_pulls.is_running:
             self._auto_pulled = 0
+            self._auto_pull_keys = {entry.key for entry in waiting}
             self._auto_pulls.start(puller.build_jobs(waiting))
 
     def _on_auto_pull_result(self, result: puller.PullResult) -> None:
@@ -3760,6 +3769,7 @@ class MainWindow(QMainWindow):
             None
         """
 
+        self._auto_pull_keys.discard(result.key)
         if result.changed:
             self._auto_pulled += 1
 
@@ -3771,6 +3781,8 @@ class MainWindow(QMainWindow):
             None
         """
 
+        # Also the projects whose worker raised, which report no result.
+        self._auto_pull_keys.clear()
         if self._closing:
             return
         self._start_scan("", online=False)
@@ -5024,6 +5036,7 @@ class MainWindow(QMainWindow):
         self._scheduler.stop()
         self._server_scheduler.stop()
         self._server_scans.cancel()
+        self._auto_pulls.cancel()
         self._pull_requests.stop()
         self._github_runner.stop()
         if self._update_thread is not None:

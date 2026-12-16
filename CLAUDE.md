@@ -15,7 +15,7 @@
 
 ## Project binding
 Follow docs/WORKFLOW.md for every task. Every subagent prompt starts with the matching block from section 7.
-check:       python3 validate.py (format, lint, types, coverage, audit, sast have no binding step, reasons in the script)
+check:       python3 validate.py (lint fails on new ruff findings only, baseline in scripts/lint-baseline.json; format, types, coverage, audit, sast have no binding step, reasons in the script)
 architecture: docs/TECHNICAL.md
 version:     derived from the git history by version.py, VERSION is written by the post-commit hook
 docs:        README.md, docs/MANUAL.de.md, docs/MANUAL.en.md, docs/TECHNICAL.md, docs/UI_OVERVIEW.md

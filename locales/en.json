@@ -1183,5 +1183,6 @@
   "settings.ai_install_failed": "Could not install: {error}",
   "settings.ai_instructions": "Instructions for AI",
   "settings.ai_copy": "Copy to clipboard",
-  "settings.ai_copied": "Copied. Paste it into the instruction file of your AI tool."
+  "settings.ai_copied": "Copied. Paste it into the instruction file of your AI tool.",
+  "settings.ai_needs_source": "The single-file program for Windows cannot serve branchly-cli. Install Branchly from source for this."
 }

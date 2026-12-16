@@ -26,7 +26,7 @@ from config.app_settings import AppSettings, load_settings
 from constants import APP_NAME
 from gitops import commit as commit_mod
 from gitops import stage as stage_mod
-from gitops.runner import repository_root
+from gitops.runner import repository_root, run
 from gitops.status import RepositoryState, read_state
 from models.repository import RepoEntry
 from services import ai_drafts, pusher
@@ -262,6 +262,11 @@ def _commit(args: argparse.Namespace, settings: AppSettings) -> None:
     entry = _project(args.repo)
     root = Path(entry.path)
     state = _state(root)
+    if args.push and state.ahead and not args.all:
+        raise CliError(
+            f"Nothing done: {state.ahead} earlier commit(s) are waiting and would be uploaded too. "
+            "Commit without --push, or add --all if they are meant to go out."
+        )
     if state.has_conflicts or state.operation_in_progress:
         raise CliError("A merge or another operation is unfinished. Finish it in Branchly first.")
     draft = commit_mod.CommitDraft(summary=args.message, description=args.description)
@@ -329,7 +334,15 @@ def _push(args: argparse.Namespace, settings: AppSettings) -> None:
     """
 
     _require(settings.ai_push, "upload")
-    _upload(_project(args.repo))
+    entry = _project(args.repo)
+    state = _state(Path(entry.path))
+    if state.ahead > 1 and not args.all:
+        listed = run(["log", "--format=  %h %s", "@{upstream}..HEAD"], cwd=entry.path, read_only=True)
+        raise CliError(
+            f"Nothing uploaded: {state.ahead} commits are waiting. "
+            f"Add --all if all of them are meant to go out.\n{listed.stdout.rstrip()}"
+        )
+    _upload(entry)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -352,6 +365,11 @@ def build_parser() -> argparse.ArgumentParser:
         command.set_defaults(run=run)
         return command
 
+    def add_all(command: argparse.ArgumentParser) -> None:
+        command.add_argument(
+            "--all", action="store_true", help="Upload earlier waiting commits along with the new one."
+        )
+
     def add_message(command: argparse.ArgumentParser) -> None:
         command.add_argument("-m", "--message", required=True, help="Commit title.")
         command.add_argument("-d", "--description", default="", help="Commit body.")
@@ -364,7 +382,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_message(commit)
     commit.add_argument("--push", action="store_true", help="Upload afterwards.")
     commit.add_argument("files", nargs="+", metavar="FILE")
-    add("push", _push, "Upload the unsent commits.")
+    add_all(commit)
+    add_all(add("push", _push, "Upload the unsent commits."))
     return parser
 
 
@@ -437,6 +456,10 @@ def install_launcher() -> Path:
         OSError: When it cannot be written.
     """
 
+    # The Windows single-file program has no console, so the calling tool would
+    # get neither output nor messages from it.
+    if paths.IS_FROZEN and paths.is_windows():
+        raise OSError(i18n.t("settings.ai_needs_source"))
     target = launcher_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(_launcher_text(), encoding="utf-8", newline="")
@@ -460,6 +483,7 @@ def instructions() -> str:
         f'- After finishing work: `{COMMAND_NAME} suggest --by "<your name>" -m "<commit title>"`.\n'
         f'- To commit, if allowed: `{COMMAND_NAME} commit -m "<commit title>" <file> <file>`, '
         "naming only the files you changed. Add `--push` to upload, if allowed.\n"
+        "- `--all` also uploads earlier waiting commits. Use it only when the user asked for that.\n"
         "- Commit titles are English, `type(scope): subject`, without a co-author line.\n"
         "- Exit code 3 means the user has not allowed the action. Do not work around it.\n"
     )

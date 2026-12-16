@@ -1183,5 +1183,6 @@
   "settings.ai_install_failed": "Installation fehlgeschlagen: {error}",
   "settings.ai_instructions": "Anleitung für die KI",
   "settings.ai_copy": "In die Zwischenablage kopieren",
-  "settings.ai_copied": "Kopiert. Füge den Text in die Anweisungsdatei deines KI-Werkzeugs ein."
+  "settings.ai_copied": "Kopiert. Füge den Text in die Anweisungsdatei deines KI-Werkzeugs ein.",
+  "settings.ai_needs_source": "Die Einzeldatei für Windows kann branchly-cli nicht bedienen. Installiere Branchly dafür aus dem Quelltext."
 }

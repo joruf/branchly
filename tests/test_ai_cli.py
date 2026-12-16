@@ -169,6 +169,32 @@ class CommitTests(_Cli):
 
 
 @requires_git
+class UploadGuardTests(_Cli):
+    def test_earlier_commits_need_an_explicit_all(self) -> None:
+        with temp_repo_pair() as (first, _second, _server):
+            self.register(first.root)
+            self.allow(ai_commit=True, ai_push=True)
+            first.commit_file("private.txt", "x\n", "wip: not yet")
+            first.write("a.txt", "x\n")
+            before = first.head()
+
+            code, _out, err = self.run_cli(
+                "commit", "--repo", str(first.root), "--push", "-m", "feat: a", str(first.root / "a.txt")
+            )
+            self.assertEqual((ai_cli.EXIT_FAILED, before), (code, first.head()))
+            self.assertIn("--all", err)
+
+            first.commit_file("more.txt", "x\n", "wip: more")
+            code, _out, err = self.run_cli("push", "--repo", str(first.root))
+            self.assertEqual(ai_cli.EXIT_FAILED, code)
+            self.assertIn("wip: not yet", err)
+
+            code, out, _err = self.run_cli("push", "--repo", str(first.root), "--all")
+            self.assertEqual(ai_cli.EXIT_OK, code)
+            self.assertIn("Uploaded 2", out)
+
+
+@requires_git
 class SuggestionTests(_Cli):
     def test_a_suggestion_is_stored_and_reported(self) -> None:
         with temp_repo() as repo:
