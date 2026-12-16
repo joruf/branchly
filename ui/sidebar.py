@@ -44,6 +44,10 @@ from ui.widgets import Badge, format_relative_check_time
 _ROLE_ENTRY_KEY = int(Qt.ItemDataRole.UserRole)
 _ROLE_CATEGORY = int(Qt.ItemDataRole.UserRole) + 1
 
+# Stands where a category name would, for the block of projects with changes. A
+# category cannot be called this, because a name never holds a control character.
+ATTENTION_GROUP = "\x01attention"
+
 
 def repo_tooltip(entry: RepoEntry, now: float) -> str:
     """
@@ -290,6 +294,10 @@ class Sidebar(QWidget):
         self._registry = registry
         self._sort_mode = sort_mode
         self._changes_first = changes_first
+        # Both are kept for the session only.
+        self._attention_collapsed = False
+        self._selected_in_attention = False
+        self._attention_rows: dict[str, RepoRow] = {}
         self._selected_key = ""
         self._rows: dict[str, RepoRow] = {}
         # Which projects have an action under way, and the hourglass to show for
@@ -605,28 +613,24 @@ class Sidebar(QWidget):
         """
 
         query = self._search.text()
-        groups = self._registry.grouped(self._sort_mode, query, self._changes_first)
 
         self._suppress_selection = True
         self._tree.clear()
         self._rows = {}
+        self._attention_rows = {}
+
+        attention = self._attention(query)
+        if attention:
+            parent = self._add_group(ATTENTION_GROUP, attention, self._attention_rows)
+            parent.setText(0, f"{i18n.t('sidebar.with_changes')}  ({len(attention)})")
+            parent.setToolTip(0, i18n.t("tip.sort_changes_first"))
+            parent.setExpanded(not self._attention_collapsed or bool(query.strip()))
 
         total_shown = 0
-        for category, entries in groups:
+        for category, entries in self._registry.grouped(self._sort_mode, query):
             total_shown += len(entries)
-            parent = QTreeWidgetItem(self._tree)
-            parent.setData(0, _ROLE_CATEGORY, category.name)
-            parent.setFirstColumnSpanned(True)
+            parent = self._add_group(category.name, entries, self._rows)
             self._style_category_item(parent, category, len(entries))
-            for entry in entries:
-                child = QTreeWidgetItem(parent)
-                child.setData(0, _ROLE_ENTRY_KEY, entry.key)
-                row = RepoRow(entry, self._tree)
-                row.favorite_toggled.connect(self._on_favorite_toggled)
-                self._tree.setItemWidget(child, 0, row)
-                self._rows[entry.key] = row
-                if entry.key in self._busy_keys:
-                    row.set_busy(self._busy_glyph)
             # A search should reveal what it found, not leave it folded away.
             collapsed = self._registry.is_collapsed(category.name) and not query.strip()
             parent.setExpanded(not collapsed)
@@ -635,6 +639,50 @@ class Sidebar(QWidget):
         self._restore_selection()
         self.refresh_summary()
         self._update_placeholder(total_shown, query)
+
+    def _attention(self, query: str) -> list[RepoEntry]:
+        """
+        Lists what belongs into the block above the categories.
+
+        Args:
+            query: Active search text.
+
+        Returns:
+            list[RepoEntry]: Empty when the box is not ticked.
+        """
+
+        return self._registry.needing_attention(query) if self._changes_first else []
+
+    def _add_group(
+        self, name: str, entries: list[RepoEntry], rows: dict[str, RepoRow]
+    ) -> QTreeWidgetItem:
+        """
+        Adds one heading with its project rows.
+
+        Args:
+            name: Category name, or ``ATTENTION_GROUP``.
+            entries: Projects in display order.
+            rows: Where to remember the row widgets.
+
+        Returns:
+            QTreeWidgetItem: The heading.
+        """
+
+        parent = QTreeWidgetItem(self._tree)
+        parent.setData(0, _ROLE_CATEGORY, name)
+        parent.setFirstColumnSpanned(True)
+        if name == ATTENTION_GROUP:
+            self._style_category_item(parent, Category(name=""), len(entries))
+        for entry in entries:
+            child = QTreeWidgetItem(parent)
+            child.setData(0, _ROLE_ENTRY_KEY, entry.key)
+            row = RepoRow(entry, self._tree)
+            row.favorite_toggled.connect(self._on_favorite_toggled)
+            self._tree.setItemWidget(child, 0, row)
+            rows[entry.key] = row
+            if entry.key in self._busy_keys:
+                row.set_busy(self._busy_glyph)
+        return parent
 
     def _style_category_item(self, item: QTreeWidgetItem, category: Category, count: int) -> None:
         """
@@ -699,8 +747,12 @@ class Sidebar(QWidget):
             None
         """
 
-        groups = self._registry.grouped(self._sort_mode, self._search.text(), self._changes_first)
+        query = self._search.text()
+        groups = self._registry.grouped(self._sort_mode, query)
         wanted = [(category.name, [entry.key for entry in entries]) for category, entries in groups]
+        attention = self._attention(query)
+        if attention:
+            wanted.insert(0, (ATTENTION_GROUP, [entry.key for entry in attention]))
         if wanted == self._shown_order():
             return
         bar = self._tree.verticalScrollBar()
@@ -741,8 +793,9 @@ class Sidebar(QWidget):
 
         self._busy_keys = set(keys)
         self._busy_glyph = glyph
-        for key, row in self._rows.items():
-            row.set_busy(glyph if key in self._busy_keys else "")
+        for rows in (self._rows, self._attention_rows):
+            for key, row in rows.items():
+                row.set_busy(glyph if key in self._busy_keys else "")
 
     def update_entry(self, entry: RepoEntry) -> None:
         """
@@ -763,6 +816,8 @@ class Sidebar(QWidget):
             self.refresh()
             return
         row.update_entry(entry)
+        if entry.key in self._attention_rows:
+            self._attention_rows[entry.key].update_entry(entry)
 
     def select_key(self, key: str) -> None:
         """
@@ -782,23 +837,34 @@ class Sidebar(QWidget):
         """
         Re-selects the remembered project after a rebuild.
 
+        A project with changes is listed twice. The row in the same block as
+        before is taken, or the list would jump under the cursor.
+
         Returns:
             None
         """
 
         if not self._selected_key:
             return
+        matches: list[tuple[bool, QTreeWidgetItem]] = []
         for index in range(self._tree.topLevelItemCount()):
             parent = self._tree.topLevelItem(index)
             if parent is None:
                 continue
+            in_attention = parent.data(0, _ROLE_CATEGORY) == ATTENTION_GROUP
             for child_index in range(parent.childCount()):
                 child = parent.child(child_index)
                 if child is not None and child.data(0, _ROLE_ENTRY_KEY) == self._selected_key:
-                    self._suppress_selection = True
-                    self._tree.setCurrentItem(child)
-                    self._suppress_selection = False
-                    return
+                    matches.append((in_attention, child))
+        if not matches:
+            return
+        wanted = next(
+            (item for in_attention, item in matches if in_attention == self._selected_in_attention),
+            matches[0][1],
+        )
+        self._suppress_selection = True
+        self._tree.setCurrentItem(wanted)
+        self._suppress_selection = False
 
     # ------------------------------------------------------------------ events
 
@@ -817,6 +883,9 @@ class Sidebar(QWidget):
         if self._suppress_selection or current is None:
             return
         key = current.data(0, _ROLE_ENTRY_KEY)
+        parent = current.parent()
+        if parent is not None:
+            self._selected_in_attention = parent.data(0, _ROLE_CATEGORY) == ATTENTION_GROUP
         if isinstance(key, str) and key and key != self._selected_key:
             self._selected_key = key
             self.repo_selected.emit(key)
@@ -833,7 +902,9 @@ class Sidebar(QWidget):
         """
 
         name = item.data(0, _ROLE_CATEGORY)
-        if isinstance(name, str):
+        if name == ATTENTION_GROUP:
+            self._attention_collapsed = False
+        elif isinstance(name, str):
             self._registry.set_collapsed(name, False)
             self.registry_changed.emit()
 
@@ -849,7 +920,9 @@ class Sidebar(QWidget):
         """
 
         name = item.data(0, _ROLE_CATEGORY)
-        if isinstance(name, str):
+        if name == ATTENTION_GROUP:
+            self._attention_collapsed = True
+        elif isinstance(name, str):
             self._registry.set_collapsed(name, True)
             self.registry_changed.emit()
 
@@ -907,7 +980,9 @@ class Sidebar(QWidget):
             self._show_repo_menu(item, key, position)
             return
         name = item.data(0, _ROLE_CATEGORY)
-        if isinstance(name, str):
+        if name == ATTENTION_GROUP:
+            self._show_background_menu(position)
+        elif isinstance(name, str):
             self._show_category_menu(name, position)
 
     def _show_background_menu(self, position) -> None:  # noqa: ANN001

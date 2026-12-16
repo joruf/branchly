@@ -29,7 +29,8 @@ DEFAULT_LANGUAGE = "en"
 # Presets offered in the settings dialog. Any integer in range is accepted, so a
 # hand-edited config keeps working; 0 disables the automatic check entirely.
 AUTO_CHECK_PRESETS: tuple[int, ...] = (0, 5, 10, 15, 30, 60, 120)
-DEFAULT_AUTO_CHECK_MINUTES = 10
+DEFAULT_AUTO_CHECK_MINUTES = 5
+DEFAULT_SERVER_CHECK_MINUTES = 30
 MAX_AUTO_CHECK_MINUTES = 1440
 
 # How often the startup update check may contact GitHub. Not offered in the
@@ -186,6 +187,13 @@ class AppSettings:
         check_online_automatically: Whether the automatic check also contacts
             remotes. When False it only inspects the working trees, which needs
             no network at all.
+        server_check_minutes: Interval for asking the servers in the background,
+            0 to disable. Only used while ``check_online_automatically`` is set.
+        auto_pull: Whether a project with news on the server and no unsaved work
+            is fast-forwarded by itself.
+        ai_suggest: Whether ``branchly-cli`` may put a commit message into the box.
+        ai_commit: Whether ``branchly-cli`` may commit.
+        ai_push: Whether ``branchly-cli`` may upload.
         check_updates: Whether Branchly asks GitHub on startup whether a newer
             version of itself exists. Looking only — nothing is ever installed
             without the user saying so.
@@ -228,6 +236,11 @@ class AppSettings:
     sort_changes_first: bool = False
     auto_check_minutes: int = DEFAULT_AUTO_CHECK_MINUTES
     check_online_automatically: bool = True
+    server_check_minutes: int = DEFAULT_SERVER_CHECK_MINUTES
+    auto_pull: bool = False
+    ai_suggest: bool = True
+    ai_commit: bool = False
+    ai_push: bool = False
     check_updates: bool = True
     update_check_hours: int = DEFAULT_UPDATE_CHECK_HOURS
     update_checked_at: float = 0.0
@@ -267,6 +280,12 @@ class AppSettings:
             or self.sort_mode == LEGACY_CHANGES_FIRST,
             auto_check_minutes=normalize_auto_check_minutes(self.auto_check_minutes),
             check_online_automatically=bool(self.check_online_automatically),
+            server_check_minutes=normalize_auto_check_minutes(self.server_check_minutes),
+            auto_pull=self.auto_pull is True,
+            ai_suggest=bool(self.ai_suggest),
+            # Permissions are granted by an explicit true and by nothing else.
+            ai_commit=self.ai_commit is True,
+            ai_push=self.ai_push is True,
             check_updates=bool(self.check_updates),
             update_check_hours=normalize_update_check_hours(self.update_check_hours),
             update_checked_at=normalize_timestamp(self.update_checked_at),

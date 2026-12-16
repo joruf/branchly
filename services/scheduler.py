@@ -140,6 +140,16 @@ class ScanCoordinator(QObject):
             self._pool.start(worker)
         return True
 
+    def cancel(self) -> None:
+        """
+        Drops the scans that have not started, for shutting down.
+
+        Returns:
+            None
+        """
+
+        self._pool.clear()
+
     def wait(self, timeout_ms: int = 30_000) -> bool:
         """
         Blocks until the batch is done.

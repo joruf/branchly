@@ -143,6 +143,21 @@ Prozessen. Zwanzig Repos auf einmal würden kurz die Maschine sättigen und das
 Fenster ruckeln lassen, also das Gegenteil von hilfreich. Ein zweiter Batch wird
 abgewiesen, solange einer läuft, statt sich einzureihen.
 
+Ordner und Server haben je einen eigenen `ScanCoordinator` und Timer, damit die
+langsame Frage an die Server nie den Blick auf die Festplatte verzögert.
+`scanner.apply_result` führt beide zusammen: Eine reine Ordnerprüfung behält, was
+der Server zuletzt sagte, solange der HEAD derselbe ist, und eine veraltete
+Serverantwort ergänzt nur die Serverzahlen. Nach einer Serverprüfung holt
+`puller.pull_one` die Neuigkeiten, wenn `auto_pull` eingeschaltet ist.
+
+### branchly-cli (`services/ai_cli.py`, `services/ai_drafts.py`)
+
+`run.py cli …` läuft ohne Qt. Befehl und Fenster sprechen über Dateien: je Projekt
+ein Vorschlag als JSON in `drafts/` im Konfigurationsordner, den das Fenster mit
+`QFileSystemWatcher` beobachtet. Kein Server, kein Port, und jede Seite
+funktioniert ohne die andere. Die Erlaubnisse stehen in `settings.json` und
+gelten nur bei ausdrücklichem `true`.
+
 Der Online-Teil nutzt `git ls-remote`. Das ist rein lesend: ein automatischer Scan
 kann die Refs des Nutzers nicht bewegen. `fetch` und `pull` laufen nur auf
 ausdrücklichen Wunsch.

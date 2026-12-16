@@ -178,7 +178,7 @@ class WindowRefreshTests(unittest.TestCase):
         with TemporaryDirectory() as base:
             window, entry_a, entry_b = self._window(Path(base))
             scanned: list[str] = []
-            window._start_scan = lambda key: scanned.append(key) or True
+            window._start_scan = lambda key, **_options: scanned.append(key) or True
 
             # Arrowing down the list: three switches in quick succession.
             window._activate(entry_a)
@@ -265,7 +265,7 @@ class WindowRefreshTests(unittest.TestCase):
             self.assertEqual(entry_a.key, window._pending_scan_key)
 
             # The batch that was in the way finishes.
-            window._start_scan = lambda key: attempts.append(key) or True
+            window._start_scan = lambda key, **_options: attempts.append(key) or True
             window._run_pending_scan()
             self.assertEqual([entry_a.key, entry_a.key], attempts)
             self.assertIsNone(window._pending_scan_key)
@@ -275,7 +275,7 @@ class WindowRefreshTests(unittest.TestCase):
             window, _entry_a, _entry_b = self._window(Path(base))
             window._pending_scan_key = "/gone/for/good"
             attempts: list[str] = []
-            window._start_scan = lambda key: attempts.append(key) or True
+            window._start_scan = lambda key, **_options: attempts.append(key) or True
 
             window._run_pending_scan()
             self.assertEqual([], attempts)
@@ -298,7 +298,7 @@ class WindowRefreshTests(unittest.TestCase):
             window._activate(entry_a)
 
             attempts: list[str] = []
-            window._start_scan = lambda key: attempts.append(key) or True
+            window._start_scan = lambda key, **_options: attempts.append(key) or True
             # The switch above armed the timer; the question is whether anything
             # new can be armed once closing has begun.
             window._switch_scan_timer.stop()

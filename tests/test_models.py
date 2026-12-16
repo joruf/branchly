@@ -18,6 +18,7 @@ from models.sort import (
     SORT_NEWEST_COMMIT,
     SORT_RECENT_OPENED,
     VALID_SORT_MODES,
+    attention_entries,
     normalize_sort_mode,
     sort_entries,
 )
@@ -179,46 +180,27 @@ class SortTests(unittest.TestCase):
         ordered = [item.name for item in sort_entries([a, b], SORT_RECENT_OPENED)]
         self.assertEqual(["b", "a"], ordered)
 
-    def test_changes_first_ranks_conflicts_above_dirty(self) -> None:
+    def test_the_block_holds_everything_that_needs_attention_by_name(self) -> None:
         clean = _entry("clean")
         dirty = _entry("dirty")
         dirty.status.changed_files = 2
-        conflicted = _entry("conflicted")
+        conflicted = _entry("Conflicted")
         conflicted.status.conflicted_files = 1
-        unpushed = _entry("unpushed")
+        unpushed = _entry("unpushed", favorite=False)
         unpushed.status.ahead = 3
-        ordered = [
-            item.name
-            for item in sort_entries(
-                [clean, unpushed, dirty, conflicted], SORT_NAME_ASC, changes_first=True
-            )
-        ]
-        self.assertEqual(["conflicted", "dirty", "unpushed", "clean"], ordered)
+        news = _entry("news")
+        news.status.incoming = 1
+        starred = _entry("starred", favorite=True)
+        starred.status.changed_files = 1
+        listed = [e.name for e in attention_entries([unpushed, clean, starred, dirty, news, conflicted])]
+        self.assertEqual(["Conflicted", "dirty", "news", "starred", "unpushed"], listed)
 
-    def test_changes_first_keeps_the_chosen_order_inside_each_group(self) -> None:
-        # Two criteria: changes first, then the order picked in the dropdown.
-        names = ("alpha", "bravo", "charlie", "delta")
-        entries = [_entry(name) for name in names]
-        entries[0].status.changed_files = 1
-        entries[2].status.changed_files = 1
-        ascending = [e.name for e in sort_entries(entries, SORT_NAME_ASC, changes_first=True)]
-        self.assertEqual(["alpha", "charlie", "bravo", "delta"], ascending)
-        descending = [e.name for e in sort_entries(entries, SORT_NAME_DESC, changes_first=True)]
-        self.assertEqual(["charlie", "alpha", "delta", "bravo"], descending)
-
-    def test_without_the_tick_changes_do_not_move_anything(self) -> None:
+    def test_changes_do_not_reorder_a_category(self) -> None:
         entries = [_entry("alpha"), _entry("bravo")]
         entries[1].status.changed_files = 4
         self.assertEqual(
             ["alpha", "bravo"], [e.name for e in sort_entries(entries, SORT_NAME_ASC)]
         )
-
-    def test_favorites_still_come_before_changes(self) -> None:
-        starred = _entry("starred", favorite=True)
-        busy = _entry("busy")
-        busy.status.changed_files = 1
-        ordered = [e.name for e in sort_entries([busy, starred], SORT_NAME_ASC, changes_first=True)]
-        self.assertEqual(["starred", "busy"], ordered)
 
     def test_changes_first_is_no_longer_an_order_of_its_own(self) -> None:
         self.assertNotIn(LEGACY_CHANGES_FIRST, VALID_SORT_MODES)

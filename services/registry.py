@@ -22,7 +22,7 @@ import paths
 from gitops.runner import repository_root
 from models.category import Category, normalize_category_name
 from models.repository import UNCATEGORIZED, RepoEntry, RepoStatus
-from models.sort import sort_entries
+from models.sort import attention_entries, sort_entries
 from services.discovery import read_origin_url, resolve_git_dir
 
 ADD_OK = "ok"
@@ -527,9 +527,36 @@ class Registry:
 
     # ------------------------------------------------------------- grouping
 
-    def grouped(
-        self, sort_mode: str, query: str = "", changes_first: bool = False
-    ) -> list[tuple[Category, list[RepoEntry]]]:
+    def needing_attention(self, query: str = "") -> list[RepoEntry]:
+        """
+        Lists the projects of every category that need attention.
+
+        Args:
+            query: The same filter as for ``grouped``.
+
+        Returns:
+            list[RepoEntry]: From A to Z.
+        """
+
+        return attention_entries(entry for entry in self._entries if self._matches(entry, query))
+
+    @staticmethod
+    def _matches(entry: RepoEntry, query: str) -> bool:
+        """
+        Applies the search field to one project.
+
+        Args:
+            entry: Project.
+            query: Case-insensitive text.
+
+        Returns:
+            bool: True when the name or the path holds the text, or it is empty.
+        """
+
+        needle = query.strip().lower()
+        return not needle or needle in entry.name.lower() or needle in str(entry.path).lower()
+
+    def grouped(self, sort_mode: str, query: str = "") -> list[tuple[Category, list[RepoEntry]]]:
         """
         Arranges entries into the groups the sidebar renders.
 
@@ -538,8 +565,6 @@ class Registry:
             query: Case-insensitive filter on the display name and path. A search
                 looks through every group, including folded ones — hiding a match
                 because its category happens to be shut would be baffling.
-            changes_first: Whether projects that need attention come first
-                inside each group, ahead of ``sort_mode``.
 
         Returns:
             list[tuple[Category, list[RepoEntry]]]: Groups in display order.
@@ -547,27 +572,20 @@ class Registry:
                 them; the catch-all group is dropped when it holds nothing.
         """
 
-        needle = query.strip().lower()
-
-        def _matches(entry: RepoEntry) -> bool:
-            if not needle:
-                return True
-            return needle in entry.name.lower() or needle in str(entry.path).lower()
-
         buckets: dict[str, list[RepoEntry]] = {"": []}
         for category in self._categories:
             buckets.setdefault(category.name, [])
         for entry in self._entries:
-            if not _matches(entry):
+            if not self._matches(entry, query):
                 continue
             buckets.setdefault(entry.category, []).append(entry)
 
         groups: list[tuple[Category, list[RepoEntry]]] = []
         for category in self.categories:
             groups.append(
-                (category, sort_entries(buckets.get(category.name, []), sort_mode, changes_first))
+                (category, sort_entries(buckets.get(category.name, []), sort_mode))
             )
-        catch_all = sort_entries(buckets.get("", []), sort_mode, changes_first)
+        catch_all = sort_entries(buckets.get("", []), sort_mode)
         if catch_all:
             groups.append((Category(name=UNCATEGORIZED), catch_all))
         return groups

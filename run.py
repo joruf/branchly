@@ -268,6 +268,12 @@ def main(argv: list[str] | None = None) -> int:
         int: Process exit code.
     """
 
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments[:1] == ["cli"]:
+        # The command for AI tools: no window, no Qt, no update handling.
+        from services import ai_cli
+
+        return ai_cli.main(arguments[1:])
     args = parse_args(argv)
     if paths.IS_FROZEN:
         start_frozen()

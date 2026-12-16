@@ -19,6 +19,10 @@ something new", locally *and* on the server.
 - A star per project pins it to the top of its category
 - Sorting: A–Z, Z–A, newest change first, recently opened first, projects with
   changes first, or your own order
+- A block on top lists every project with changes, from A to Z
+- Folders are checked in the background and whenever the window comes to the front
+- Optional automatic fast-forward when the server has news
+- `branchly-cli` lets AI tools suggest commit titles and, if allowed, commit and push
 - Search across every project, including inside collapsed categories
 - Badges per project: local changes, unpushed commits, news on the server,
   conflicts waiting for a decision
@@ -293,7 +297,7 @@ where most of its safety comes from. On top of that:
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/ruff check .
-QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python scripts/run_tests.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/generate_screenshots.py
 ```
 

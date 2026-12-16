@@ -189,12 +189,12 @@ category**. That holds in every sort order, which is the point of it.
 Sort orders: name A–Z, name Z–A, newest change first, recently opened first,
 your own order.
 
-Below it is the tick **Projects with changes first**. It adds to the chosen
-order instead of replacing it: projects with conflicts come first, then those
-with unsaved work, then those with commits waiting to be sent or fetched, then
-the rest. Inside each of those groups the order from the dropdown applies. With
-*Name A–Z* and the tick, every project with changes is listed alphabetically on
-top and the others alphabetically below. Favourites still come first.
+Below it is the tick **Projects with changes first**. With the tick, a block
+**With changes** stands at the very top, above the categories: every project of
+every category that needs you (conflicts, unsaved work, commits waiting to be
+sent or fetched), from A to Z. Each of them also stays in its category. When
+there is nothing to do, the block is hidden. Inside the categories the order from
+the dropdown applies.
 
 ### The badges
 
@@ -229,9 +229,10 @@ Branchly brings itself up to date on its own in these cases:
 
 | When | What |
 | --- | --- |
-| You give the window focus | The selected project is read again, with its file list, comparison and badges |
+| You give the window focus | The folders of all projects are read at once, the selected one with its file list, comparison and server |
 | You pick another project on the left | That project is read and checked |
-| After the configured interval | Every project |
+| Every 5 minutes (configurable), also in the background | The folders of every project |
+| Every 30 minutes (configurable) | The servers of every project |
 | Shortly after starting | Every project |
 
 The focus case is the one that matters day to day: you change files in your
@@ -254,12 +255,42 @@ By hand it still works like this:
 - **Check this project now** in the right-click menu
 - **Update this project** in the right-click menu does what *Update all projects*
   does, for that one project only: the same window, the same rules
-- **Automatically** in Settings → Automatic check: off, 5, 10, 15, 30, 60 or 120
-  minutes
+- **Automatically** in Settings → Automatic checks, separately for *Check my
+  folders* and *Ask the servers*: off, 5, 10, 15, 30, 60 or 120 minutes
 
 The online check only asks the server which versions it has. It downloads nothing
-and changes nothing in your project. To work entirely without a network, switch
-"Ask the servers too" off; then only the local folders are looked at.
+and changes nothing in your project. To work entirely without a network, set
+*Ask the servers* to *Off*; then only the local folders are looked at.
+
+### Updating from the server by itself
+
+*Settings → Automatic checks → Update projects automatically when the server has
+news* is off at first. Switched on, Branchly brings new commits into your folder
+after each check of the servers, but only by fast-forward and only in projects
+without unsaved changes and without unsent commits of their own. Everything else
+stays untouched and shows **↓**. It never merges and never overwrites.
+
+## AI tools: branchly-cli
+
+Claude Code and other tools with a terminal can use the `branchly-cli` command to
+put a commit title into Branchly and, when you allow it, to commit and upload.
+
+1. *Settings → AI access → Install* creates the command.
+2. *Copy to clipboard* gives a short instruction for your tool's instruction file.
+3. The three switches say what is allowed. Suggesting is on, saving and uploading
+   are off.
+
+| Command | Effect |
+| --- | --- |
+| `branchly-cli status` | Changed files and permissions as JSON |
+| `branchly-cli suggest -m "Title"` | The title appears in the commit box |
+| `branchly-cli commit -m "Title" file1 file2` | Commits exactly these files, with `--push` uploads too |
+| `branchly-cli push` | Uploads the waiting commits |
+
+A suggestion never replaces what you typed yourself, and *Discard* removes it.
+The command works only with projects in your list and never shows your token. The
+switches stop a tool from doing more than you meant; they do not protect against
+a program running under your account.
 
 ## Updating every project at once
 
@@ -1148,9 +1179,10 @@ often it runs at most is `update_check_hours` in `settings.json`, where `0` mean
 | Tab | Content |
 |---|---|
 | General | Language, default sort order, closing the “Update all projects” window by itself, asking before anything is lost |
-| Automatic check | Interval, whether the servers are asked, update check on start |
+| Automatic checks | Interval for the folders and for the servers, automatic updating, update check on start |
 | Comparison | Default layout, spacing, word highlighting |
 | GitHub | Token, GitHub features on/off, author pictures |
+| AI access | What `branchly-cli` may do, installing it, instructions for the AI |
 
 ![The settings](screenshots/en/settings-dark.png)
 

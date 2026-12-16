@@ -91,6 +91,7 @@ def scan(request: ScanRequest) -> ScanResult:
 
     status = RepoStatus(
         branch=state.display_branch,
+        head=state.oid,
         detached=state.detached,
         changed_files=len(state.unstaged_files),
         staged_files=len(state.staged_files),
@@ -155,11 +156,28 @@ def apply_result(entry: RepoEntry, result: ScanResult) -> None:
         None
     """
 
+    previous = entry.status
+    same_version = previous.head == result.status.head and previous.branch == result.status.branch
+
+    # Two batches run side by side, and the one that asks the server is slow. A
+    # result read before the current one only adds what the server said.
+    if (previous.checked_at or 0) > (result.status.checked_at or 0):
+        if same_version and result.status.online_checked_at:
+            previous.incoming = max(previous.behind, result.status.incoming)
+            previous.online_checked_at = result.status.online_checked_at
+        return
+
+    # A check of the folder alone knows nothing new about the server, so what the
+    # server said last still holds as long as the project has not moved.
+    if result.status.online_checked_at is None and previous.online_checked_at and same_version:
+        result.status.incoming = max(result.status.behind, previous.incoming)
+        result.status.online_checked_at = previous.online_checked_at
+
     # The number of open pull requests comes from the GitHub layer, not from git,
     # so carry the previous value over instead of resetting it to zero.
-    result.status.open_pull_requests = entry.status.open_pull_requests
+    result.status.open_pull_requests = previous.open_pull_requests
     if result.status.check_state is None:
-        result.status.check_state = entry.status.check_state
+        result.status.check_state = previous.check_state
     entry.status = result.status
     if result.remote_url:
         entry.remote_url = result.remote_url

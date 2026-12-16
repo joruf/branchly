@@ -3,15 +3,11 @@ Sidebar sort orders.
 
 Favorites always come first inside their category. That is the point of the
 star and is not something a sort order may override. Inside the favorite block
-and inside the rest, two criteria decide:
+and inside the rest, the chosen order (name, newest commit, recently opened, own
+order) decides.
 
-1. **Projects with changes first**, when that box is ticked: conflicts, then
-   uncommitted work or a server with no shared history, then commits waiting to be sent or fetched, then the rest.
-2. **The chosen order** (name, newest commit, recently opened, own order) inside
-   each of those groups, and for the whole list when the box is not ticked.
-
-"With changes first" used to be one of the orders itself, which meant choosing
-between "what needs me" and "alphabetical". As a second criterion it is both.
+"With changes first" is not an order. It puts a block of its own above the
+categories, holding every project that needs attention, by name.
 """
 
 from __future__ import annotations
@@ -141,17 +137,28 @@ def changes_rank(entry: RepoEntry) -> int:
     return 3
 
 
-def sort_entries(
-    entries: Iterable[RepoEntry], mode: str | None = None, changes_first: bool = False
-) -> list[RepoEntry]:
+def attention_entries(entries: Iterable[RepoEntry]) -> list[RepoEntry]:
+    """
+    Picks the projects that need attention, for the block above the categories.
+
+    Args:
+        entries: Projects of every category.
+
+    Returns:
+        list[RepoEntry]: Those with conflicts, uncommitted work, unsent or new
+            commits or an unrelated server, from A to Z.
+    """
+
+    return sorted((entry for entry in entries if changes_rank(entry) < 3), key=_name_key)
+
+
+def sort_entries(entries: Iterable[RepoEntry], mode: str | None = None) -> list[RepoEntry]:
     """
     Sorts repository entries for display inside a single category.
 
     Args:
         entries: Entries belonging to one category.
         mode: Sort mode to apply. Invalid values fall back to the default.
-        changes_first: Whether projects that need attention come first, with
-            ``mode`` deciding the order inside each group.
 
     Returns:
         list[RepoEntry]: Favorites first, each block ordered as described.
@@ -165,12 +172,6 @@ def sort_entries(
         (favorites if entry.favorite else others).append(entry)
 
     def _ordered(items: list[RepoEntry]) -> list[RepoEntry]:
-        ordered = sorted(items, key=lambda item: _sort_key(item, normalized), reverse=reverse)
-        if changes_first:
-            # Python's sort is stable, so sorting by the first criterion last
-            # keeps the chosen order inside each group, descending names
-            # included, which a single combined key could not.
-            ordered.sort(key=changes_rank)
-        return ordered
+        return sorted(items, key=lambda item: _sort_key(item, normalized), reverse=reverse)
 
     return _ordered(favorites) + _ordered(others)

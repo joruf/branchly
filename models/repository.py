@@ -21,6 +21,7 @@ class RepoStatus:
 
     Attributes:
         branch: Current branch name, or a short SHA when HEAD is detached.
+        head: Commit id the working tree is on, empty before the first commit.
         detached: Whether HEAD points at a commit instead of a branch.
         changed_files: Number of modified, added, deleted and untracked files.
         staged_files: Number of files currently staged.
@@ -45,6 +46,7 @@ class RepoStatus:
     """
 
     branch: str = ""
+    head: str = ""
     detached: bool = False
     changed_files: int = 0
     staged_files: int = 0
@@ -103,6 +105,7 @@ class RepoStatus:
 
         return {
             "branch": self.branch,
+            "head": self.head,
             "detached": self.detached,
             "changed_files": self.changed_files,
             "staged_files": self.staged_files,
@@ -145,6 +148,7 @@ class RepoStatus:
         check_state = data.get("check_state")
         return cls(
             branch=branch if isinstance(branch, str) else "",
+            head=data.get("head") if isinstance(data.get("head"), str) else "",
             detached=bool(data.get("detached")),
             changed_files=_int("changed_files"),
             staged_files=_int("staged_files"),

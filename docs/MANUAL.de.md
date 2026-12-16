@@ -193,13 +193,12 @@ Kategorie** nach oben. Das gilt in jeder Sortierung, dafür ist es da.
 Sortierungen: Name A–Z, Name Z–A, neueste Änderung zuerst, zuletzt geöffnet
 zuerst, eigene Reihenfolge.
 
-Darunter steht der Haken **Projekte mit Änderungen zuerst**. Er kommt zur
-gewählten Sortierung hinzu, statt sie zu ersetzen: oben stehen Projekte mit
-Konflikten, dann mit ungespeicherter Arbeit, dann mit Commits, die gesendet oder
-geholt werden wollen, danach der Rest. Innerhalb jeder dieser Gruppen gilt die
-Sortierung aus der Auswahlliste. Mit *Name A–Z* und Haken stehen also alle
-Projekte mit Änderungen alphabetisch oben, die übrigen alphabetisch darunter.
-Favoriten bleiben auch hier zuerst.
+Darunter steht der Haken **Projekte mit Änderungen zuerst**. Mit Haken steht
+ganz oben, über den Kategorien, der Block **Mit Änderungen**: alle Projekte aus
+allen Kategorien, die etwas von dir wollen (Konflikte, ungespeicherte Arbeit,
+Commits, die gesendet oder geholt werden wollen), von A bis Z. Jedes steht
+zusätzlich weiterhin in seiner Kategorie. Gibt es nichts zu tun, ist der Block
+ausgeblendet. Innerhalb der Kategorien gilt die Sortierung aus der Auswahlliste.
 
 ### Die Badges
 
@@ -234,9 +233,10 @@ Von selbst aktualisiert Branchly in diesen Fällen:
 
 | Wann | Was |
 | --- | --- |
-| Du gibst dem Fenster den Fokus | Das ausgewählte Projekt wird neu gelesen, samt Dateiliste, Gegenüberstellung und Badges |
+| Du gibst dem Fenster den Fokus | Die Ordner aller Projekte werden sofort gelesen, das ausgewählte samt Dateiliste, Gegenüberstellung und Server |
 | Du wählst links ein anderes Projekt | Dieses Projekt wird gelesen und geprüft |
-| Nach dem eingestellten Intervall | Alle Projekte |
+| Alle 5 Minuten (einstellbar), auch im Hintergrund | Die Ordner aller Projekte |
+| Alle 30 Minuten (einstellbar) | Die Server aller Projekte |
 | Kurz nach dem Start | Alle Projekte |
 
 Der Fokus-Fall ist der wichtigste im Alltag: du änderst Dateien in deinem Editor,
@@ -261,13 +261,46 @@ Von Hand geht es weiterhin so:
 - **Dieses Projekt aktualisieren** im Rechtsklickmenü macht, was *Alle Projekte
   aktualisieren* macht, nur für dieses eine Projekt: dasselbe Fenster, dieselben
   Regeln
-- **Automatisch** in Einstellungen → Automatische Prüfung: aus, 5, 10, 15, 30, 60
-  oder 120 Minuten
+- **Automatisch** in Einstellungen → Automatische Prüfung, getrennt für *Meine
+  Ordner prüfen* und *Server fragen*: aus, 5, 10, 15, 30, 60 oder 120 Minuten
 
 Die Online-Prüfung fragt den Server nur, welche Stände er hat. Sie lädt nichts
 herunter und verändert dein Projekt nicht. Wer ganz ohne Netz arbeiten will,
-schaltet „Auch die Server fragen" aus; dann werden nur die lokalen Ordner
+stellt *Server fragen* auf *Aus*; dann werden nur die lokalen Ordner
 angesehen.
+
+### Von selbst vom Server aktualisieren
+
+*Einstellungen → Automatische Prüfung → Projekte automatisch aktualisieren, wenn
+der Server Neues hat* ist anfangs aus. Eingeschaltet holt Branchly nach jeder
+Serverprüfung neue Commits in deinen Ordner, aber nur per Fast-Forward und nur in
+Projekten ohne ungespeicherte Änderungen und ohne eigene, nicht gesendete
+Commits. Alles andere bleibt unberührt und zeigt **↓**. Es wird nie
+zusammengeführt und nie überschrieben.
+
+## KI-Werkzeuge: branchly-cli
+
+Claude Code und andere Werkzeuge mit Terminal können über den Befehl
+`branchly-cli` einen Commit-Titel in Branchly eintragen und, wenn du es erlaubst,
+selbst committen und hochladen.
+
+1. *Einstellungen → KI-Zugriff → Installieren* legt den Befehl an.
+2. *In die Zwischenablage kopieren* liefert eine Anleitung für die
+   Anweisungsdatei deiner KI.
+3. Die drei Schalter bestimmen, was erlaubt ist. Vorschlagen ist an, Speichern
+   und Hochladen sind aus.
+
+| Befehl | Wirkung |
+| --- | --- |
+| `branchly-cli status` | Geänderte Dateien und Erlaubnisse als JSON |
+| `branchly-cli suggest -m "Titel"` | Titel erscheint im Commit-Feld |
+| `branchly-cli commit -m "Titel" datei1 datei2` | Committet genau diese Dateien, mit `--push` samt Upload |
+| `branchly-cli push` | Lädt die wartenden Commits hoch |
+
+Ein Vorschlag ersetzt nie, was du selbst getippt hast, und lässt sich mit
+*Verwerfen* entfernen. Der Befehl arbeitet nur mit Projekten aus deiner Liste und
+zeigt dein Token nie an. Die Schalter verhindern, dass ein Werkzeug mehr tut als
+gewollt; gegen ein Programm, das unter deinem Konto läuft, schützen sie nicht.
 
 ## Alle Projekte auf einmal aktualisieren
 
@@ -1193,9 +1226,10 @@ abschalten. Wie oft sie höchstens läuft, steht als `update_check_hours` in
 | Reiter | Inhalt |
 |---|---|
 | Allgemein | Sprache, Standard-Sortierung, Fenster nach „Alle Projekte aktualisieren“ selbst schließen, Nachfragen vor Verlust |
-| Automatische Prüfung | Intervall, ob dabei die Server gefragt werden, Update-Suche beim Start |
+| Automatische Prüfung | Intervall für die Ordner und für die Server, automatisches Aktualisieren, Update-Suche beim Start |
 | Gegenüberstellung | Standardansicht, Abstände, Wort-Hervorhebung |
 | GitHub | Token, GitHub-Funktionen ein/aus, Autorenbilder |
+| KI-Zugriff | Was `branchly-cli` darf, Installation, Anleitung für die KI |
 
 ![Die Einstellungen](screenshots/de/settings-dark.png)
 

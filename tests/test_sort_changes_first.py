@@ -139,15 +139,12 @@ class SidebarTests(unittest.TestCase):
             window._registry.rename(entry_b, "bravo")
             entry_b.status.changed_files = 3
 
-            def order() -> list[str]:
-                groups = window._registry.grouped(
-                    window._sidebar.sort_mode, "", window._sidebar.sort_changes_first
-                )
-                return [entry.name for _category, items in groups for entry in items]
+            def top() -> list[str]:
+                return [entry.name for entry in window._sidebar._attention("")]
 
-            self.assertEqual(["alpha", "bravo"], order())
+            self.assertEqual([], top())
             window._sidebar._changes_first_box.setChecked(True)
-            self.assertEqual(["bravo", "alpha"], order())
+            self.assertEqual(["bravo"], top())
 
     def _window(self, base: Path):  # noqa: ANN202 - Qt at import time
         """
@@ -249,7 +246,7 @@ class ShownOrderTests(unittest.TestCase):
 
             self._check_everything(window)
 
-            self.assertEqual(["bravo", "alpha", "charlie"], self._shown(window))
+            self.assertEqual(["bravo", "alpha", "bravo", "charlie"], self._shown(window))
 
     def test_projects_with_changes_are_alphabetical_among_themselves(self) -> None:
         with TemporaryDirectory() as base, temp_repo() as a, temp_repo() as b, temp_repo() as c, temp_repo() as d:
@@ -264,7 +261,7 @@ class ShownOrderTests(unittest.TestCase):
 
             self._check_everything(window)
 
-            self.assertEqual(["bravo", "delta", "alpha", "charlie"], self._shown(window))
+            self.assertEqual(["bravo", "delta", "alpha", "bravo", "charlie", "delta"], self._shown(window))
 
     def test_without_the_tick_a_check_leaves_the_order_alone(self) -> None:
         with TemporaryDirectory() as base, temp_repo() as a, temp_repo() as b:
@@ -288,7 +285,7 @@ class ShownOrderTests(unittest.TestCase):
             window._sidebar.refresh()
             b.write("dirty.txt", "x\n")
             self._check_everything(window)
-            self.assertEqual(["bravo", "alpha"], self._shown(window))
+            self.assertEqual(["bravo", "alpha", "bravo"], self._shown(window))
 
             b.git("add", "-A")
             b.git("commit", "-q", "-m", "Save it")
@@ -325,7 +322,7 @@ class ShownOrderTests(unittest.TestCase):
 
             self._check_everything(window)
 
-            self.assertEqual(["bravo", "alpha"], self._shown(window))
+            self.assertEqual(["bravo", "alpha", "bravo"], self._shown(window))
             self.assertEqual(entry_a.key, window._sidebar.selected_key)
 
     def test_a_category_keeps_its_own_projects(self) -> None:
@@ -342,7 +339,7 @@ class ShownOrderTests(unittest.TestCase):
 
             self._check_everything(window)
 
-            from ui.sidebar import _ROLE_CATEGORY
+            from ui.sidebar import _ROLE_CATEGORY, ATTENTION_GROUP
 
             tree = window._sidebar._tree
             by_category = {}
@@ -352,7 +349,8 @@ class ShownOrderTests(unittest.TestCase):
                     tree.itemWidget(parent.child(row), 0)._name.text()
                     for row in range(parent.childCount())
                 ]
-            self.assertEqual(["bravo", "alpha"], by_category["Work"])
+            self.assertEqual(["alpha", "bravo"], by_category["Work"])
+            self.assertEqual(["bravo"], by_category[ATTENTION_GROUP])
             self.assertEqual(["charlie"], by_category[""])
 
 

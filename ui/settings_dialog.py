@@ -1,7 +1,7 @@
 """
 The settings dialog.
 
-Four tabs, each holding one kind of decision. Everything is applied to a copy of
+Five tabs, each holding one kind of decision. Everything is applied to a copy of
 the settings and only handed back when the user accepts, so cancelling really
 does leave things as they were.
 
@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -48,6 +49,7 @@ from github_api.client import (
     GitHubClient,
 )
 from models.sort import SORT_MODE_LABEL_KEYS, VALID_SORT_MODES
+from services import ai_cli
 from ui.widgets import InlineMessage
 
 
@@ -136,6 +138,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._build_checks_tab(), i18n.t("settings.tab_checks"))
         tabs.addTab(self._build_diff_tab(), i18n.t("settings.tab_diff"))
         tabs.addTab(self._build_github_tab(), i18n.t("settings.tab_github"))
+        tabs.addTab(self._build_ai_tab(), i18n.t("settings.tab_ai"))
         layout.addWidget(tabs)
 
         buttons = QDialogButtonBox(self)
@@ -249,40 +252,52 @@ class SettingsDialog(QDialog):
         form = QFormLayout(page)
         form.setSpacing(10)
 
-        self._interval = QComboBox(page)
-        self._interval.setToolTip(i18n.t("tip.settings_interval"))
-        for minutes in AUTO_CHECK_PRESETS:
-            label = (
-                i18n.t("settings.auto_check_off")
-                if minutes == 0
-                else i18n.t("settings.auto_check_every", count=minutes)
-            )
-            self._interval.addItem(label, minutes)
-        index = self._interval.findData(self._original.auto_check_minutes)
-        if index < 0:
-            # A hand-edited config may hold a value that is not a preset; keep it.
-            self._interval.addItem(
-                i18n.t("settings.auto_check_every", count=self._original.auto_check_minutes),
-                self._original.auto_check_minutes,
-            )
-            index = self._interval.count() - 1
-        self._interval.setCurrentIndex(index)
+        def interval_box(current: int, tip_key: str) -> QComboBox:
+            box = QComboBox(page)
+            box.setToolTip(i18n.t(tip_key))
+            for minutes in AUTO_CHECK_PRESETS:
+                label = (
+                    i18n.t("settings.auto_check_off")
+                    if minutes == 0
+                    else i18n.t("settings.auto_check_every", count=minutes)
+                )
+                box.addItem(label, minutes)
+            index = box.findData(current)
+            if index < 0:
+                # A hand-edited config may hold a value that is not a preset; keep it.
+                box.addItem(i18n.t("settings.auto_check_every", count=current), current)
+                index = box.count() - 1
+            box.setCurrentIndex(index)
+            return box
+
+        def hint(key: str) -> None:
+            label = QLabel(i18n.t(key), page)
+            label.setObjectName("Muted")
+            label.setWordWrap(True)
+            form.addRow("", label)
+
+        self._interval = interval_box(self._original.auto_check_minutes, "tip.settings_interval")
         form.addRow(i18n.t("settings.auto_check"), self._interval)
+        hint("settings.auto_check_hint")
 
-        hint = QLabel(i18n.t("settings.auto_check_hint"), page)
-        hint.setObjectName("Muted")
-        hint.setWordWrap(True)
-        form.addRow("", hint)
+        self._server_interval = interval_box(
+            self._original.server_check_minutes if self._original.check_online_automatically else 0,
+            "tip.settings_check_online",
+        )
+        form.addRow(i18n.t("settings.check_online"), self._server_interval)
+        hint("settings.check_online_hint")
 
-        self._check_online = QCheckBox(i18n.t("settings.check_online"), page)
-        self._check_online.setToolTip(i18n.t("tip.settings_check_online"))
-        self._check_online.setChecked(self._original.check_online_automatically)
-        form.addRow("", self._check_online)
+        self._auto_pull = QCheckBox(i18n.t("settings.auto_pull"), page)
+        self._auto_pull.setToolTip(i18n.t("tip.settings_auto_pull"))
+        self._auto_pull.setChecked(self._original.auto_pull)
+        form.addRow("", self._auto_pull)
+        hint("settings.auto_pull_hint")
 
-        online_hint = QLabel(i18n.t("settings.check_online_hint"), page)
-        online_hint.setObjectName("Muted")
-        online_hint.setWordWrap(True)
-        form.addRow("", online_hint)
+        def follow_server_interval() -> None:
+            self._auto_pull.setEnabled(bool(self._server_interval.currentData()))
+
+        self._server_interval.currentIndexChanged.connect(lambda _index: follow_server_interval())
+        follow_server_interval()
 
         self._check_updates = QCheckBox(i18n.t("settings.check_updates"), page)
         self._check_updates.setToolTip(i18n.t("tip.settings_check_updates"))
@@ -294,6 +309,83 @@ class SettingsDialog(QDialog):
         updates_hint.setWordWrap(True)
         form.addRow("", updates_hint)
         return page
+
+    def _build_ai_tab(self) -> QWidget:
+        """
+        Builds the tab about what AI tools may do through ``branchly-cli``.
+
+        Returns:
+            QWidget: The tab.
+        """
+
+        page = QWidget(self)
+        form = QFormLayout(page)
+        form.setSpacing(10)
+
+        def box(key: str, checked: bool) -> QCheckBox:
+            widget = QCheckBox(i18n.t(key), page)
+            widget.setChecked(checked)
+            return widget
+
+        self._ai_suggest = box("settings.ai_suggest", self._original.ai_suggest)
+        form.addRow(i18n.t("settings.ai_may"), self._ai_suggest)
+        self._ai_commit = box("settings.ai_commit", self._original.ai_commit)
+        form.addRow("", self._ai_commit)
+        self._ai_push = box("settings.ai_push", self._original.ai_push)
+        form.addRow("", self._ai_push)
+
+        note = QLabel(i18n.t("settings.ai_hint"), page)
+        note.setObjectName("Muted")
+        note.setWordWrap(True)
+        form.addRow("", note)
+
+        command_row = QWidget(page)
+        row = QHBoxLayout(command_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        self._ai_path = QLineEdit(str(ai_cli.launcher_path()), command_row)
+        self._ai_path.setReadOnly(True)
+        row.addWidget(self._ai_path, 1)
+        install = QPushButton(i18n.t("settings.ai_install"), command_row)
+        install.setToolTip(i18n.t("tip.settings_ai_install"))
+        install.clicked.connect(self._install_command)
+        row.addWidget(install)
+        form.addRow(i18n.t("settings.ai_command"), command_row)
+
+        self._ai_status = QLabel("", page)
+        self._ai_status.setObjectName("Muted")
+        self._ai_status.setWordWrap(True)
+        form.addRow("", self._ai_status)
+
+        copy = QPushButton(i18n.t("settings.ai_copy"), page)
+        copy.clicked.connect(self._copy_instructions)
+        form.addRow(i18n.t("settings.ai_instructions"), copy)
+        return page
+
+    def _install_command(self) -> None:
+        """
+        Installs ``branchly-cli`` for the current user.
+
+        Returns:
+            None
+        """
+
+        try:
+            target = ai_cli.install_launcher()
+        except OSError as error:
+            self._ai_status.setText(i18n.t("settings.ai_install_failed", error=str(error)))
+            return
+        self._ai_status.setText(i18n.t("settings.ai_installed", path=str(target)))
+
+    def _copy_instructions(self) -> None:
+        """
+        Puts the text for an AI tool's instruction file on the clipboard.
+
+        Returns:
+            None
+        """
+
+        QGuiApplication.clipboard().setText(ai_cli.instructions())
+        self._ai_status.setText(i18n.t("settings.ai_copied"))
 
     def _build_diff_tab(self) -> QWidget:
         """
@@ -539,7 +631,12 @@ class SettingsDialog(QDialog):
             sort_mode=str(self._sort.currentData() or self._original.sort_mode),
             sort_changes_first=self._sort_changes_first.isChecked(),
             auto_check_minutes=int(self._interval.currentData() or 0),
-            check_online_automatically=self._check_online.isChecked(),
+            check_online_automatically=bool(self._server_interval.currentData()),
+            server_check_minutes=int(self._server_interval.currentData() or 0),
+            auto_pull=self._auto_pull.isChecked(),
+            ai_suggest=self._ai_suggest.isChecked(),
+            ai_commit=self._ai_commit.isChecked(),
+            ai_push=self._ai_push.isChecked(),
             check_updates=self._check_updates.isChecked(),
             diff_mode=str(self._diff_mode.currentData() or self._original.diff_mode),
             diff_ignore_whitespace=self._diff_whitespace.isChecked(),

@@ -216,7 +216,7 @@ class BulkSummaryTests(unittest.TestCase):
             _outcome, entry = window._registry.add(repo.root)
             window._activate(entry)
             window._switch_scan_timer.stop()
-            window._start_scan = lambda _key: None
+            window._start_scan = lambda _key, **_options: None
 
             class Stub:
                 """Stands in for the window, as if one project had moved."""
@@ -296,7 +296,7 @@ class UpdateOneProjectTests(unittest.TestCase):
         window = MainWindow(AppSettings(auto_check_minutes=10, github_enabled=False, language="en"))
         self.addCleanup(window.close)
         scanned: list[str] = []
-        window._start_scan = scanned.append
+        window._start_scan = lambda key, **_options: scanned.append(key)
 
         self.assertTrue(window._scheduler.is_active)
         self.assertEqual(10 * 60_000, window._scheduler._timer.interval())
@@ -322,7 +322,7 @@ class UpdateOneProjectTests(unittest.TestCase):
             _o, first = window._registry.add(one.root)
             window._registry.add(two.root)
             scanned: list[str] = []
-            window._start_scan = scanned.append
+            window._start_scan = lambda key, **_options: scanned.append(key)
             covered: list[list[str]] = []
 
             class Stub:

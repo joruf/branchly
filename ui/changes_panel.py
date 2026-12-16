@@ -9,6 +9,8 @@ built around. Staging still happens underneath — the tick boxes are turned int
 
 from __future__ import annotations
 
+import html
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -206,6 +208,7 @@ class ChangesPanel(QWidget):
     open_file_requested = Signal(str)
     reveal_file_requested = Signal(str)
     resolve_requested = Signal()
+    ai_discard_requested = Signal()
     selection_changed = Signal()
     partial_cleared = Signal(str)
     ignore_requested = Signal(str)
@@ -310,6 +313,15 @@ class ChangesPanel(QWidget):
         self._hint.setObjectName("Muted")
         self._hint.setWordWrap(True)
         column.addWidget(self._hint)
+
+        # Says where a message that appeared by itself came from.
+        self._ai_hint = InlineMessage("", "", "info", holder, inline=True)
+        self._ai_hint.add_action(
+            i18n.t("ai.discard"), "discard", tip=i18n.t("ai.discard_tip")
+        )
+        self._ai_hint.action_clicked.connect(lambda _id: self.ai_discard_requested.emit())
+        self._ai_hint.setVisible(False)
+        column.addWidget(self._ai_hint)
 
         self._summary = QLineEdit(holder)
         self._summary.setToolTip(i18n.t("tip.commit_summary"))
@@ -665,6 +677,36 @@ class ChangesPanel(QWidget):
         self._description.setPlainText(draft.description)
         self._amend.setChecked(draft.amend)
         self._update_commit_button()
+
+    def show_ai_hint(self, author: str, created: float) -> None:
+        """
+        Says that the message in the box was suggested by a tool.
+
+        Args:
+            author: Name of the tool, empty when it gave none.
+            created: When it was suggested.
+
+        Returns:
+            None
+        """
+
+        name = author or i18n.t("ai.unnamed")
+        when = time.strftime("%H:%M", time.localtime(created)) if created else ""
+        # The name comes from outside, so it must not be read as markup.
+        self._ai_hint.set_message(i18n.t("ai.suggested", name=html.escape(name), time=when))
+        # A title longer than the field is read from its start.
+        self._summary.setCursorPosition(0)
+        self._ai_hint.setVisible(True)
+
+    def hide_ai_hint(self) -> None:
+        """
+        Removes the line about a suggested message.
+
+        Returns:
+            None
+        """
+
+        self._ai_hint.setVisible(False)
 
     def clear_draft(self) -> None:
         """

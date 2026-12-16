@@ -21,7 +21,7 @@ import shutil
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -76,6 +76,7 @@ from gitops.runner import GitResult
 from gitops.status import RepositoryState, git_dir, read_state
 from models.repository import RepoEntry
 from services import (
+    ai_drafts,
     divergence as divergence_mod,
     git_credentials,
     github_discovery,
@@ -91,7 +92,12 @@ from services import revert as revert_mod
 from services import adopt as adopt_mod
 from services import unrelated as unrelated_mod
 from services.registry import ADD_DUPLICATE, ADD_NOT_A_REPOSITORY, ADD_OK, load_registry
-from services.scheduler import AutoCheckScheduler, RefreshThrottle, ScanCoordinator
+from services.scheduler import (
+    AutoCheckScheduler,
+    PullCoordinator,
+    RefreshThrottle,
+    ScanCoordinator,
+)
 from services.tasks import BackgroundTasks
 from ui import changes_panel as changes_panel_mod
 from ui.changes_panel import ChangesPanel
@@ -152,6 +158,9 @@ FOCUS_REFRESH_COOLDOWN_SECONDS = 2.0
 # list would otherwise start a scan for every repository passed on the way.
 SWITCH_SCAN_DEBOUNCE_MS = 300
 
+# The servers are asked a moment after the folders were read on startup.
+SERVER_CHECK_DELAY_MS = 3000
+
 ACTION_UPDATE_INSTALL = "update.install"
 ACTION_UPDATE_LATER = "update.later"
 ACTION_PUSH_REJECTED_FIX = "push_rejected_fix"
@@ -181,6 +190,11 @@ class MainWindow(QMainWindow):
         # between projects. Memory only: a half written message is worth keeping
         # for the session, not across a restart.
         self._drafts: dict[str, CommitDraft] = {}
+        # Per project, the suggested message last put into the box, to tell it
+        # apart from something the user typed.
+        self._ai_applied: dict[str, tuple[str, str]] = {}
+        # Projects the running background pull has moved so far.
+        self._auto_pulled = 0
         self._state: RepositoryState | None = None
         self._github = GitHubClient(token_store.load() if settings.github_enabled else "")
         # The sidebar badge is fetched here rather than in the panel: it has to
@@ -200,6 +214,8 @@ class MainWindow(QMainWindow):
         # Set when a scan was asked for while another batch was running, so it
         # can be made good once that batch is done rather than silently lost.
         self._pending_scan_key: str | None = None
+        # Whether the postponed look at every project should ask the servers too.
+        self._pending_scan_online = False
         # Per file, the blocks the user took out of the next commit. Stored the
         # way the file selection is stored, as the exceptions rather than the
         # rule: everything counts until somebody says otherwise, and a key that
@@ -231,8 +247,11 @@ class MainWindow(QMainWindow):
         self._on_tab_changed(TAB_CHANGES)
         self._select_initial_repo()
 
-        self._scheduler.configure(self._settings.auto_check_minutes)
+        self._configure_checks()
         self._scheduler.trigger_soon()
+        if self._settings.check_online_automatically:
+            QTimer.singleShot(SERVER_CHECK_DELAY_MS, self._start_server_scan)
+        self._watch_ai_drafts()
         if self._settings.check_updates:
             QTimer.singleShot(UPDATE_CHECK_DELAY_MS, self._maybe_check_updates)
 
@@ -310,6 +329,11 @@ class MainWindow(QMainWindow):
 
         self._scans = ScanCoordinator(self)
         self._scheduler = AutoCheckScheduler(self)
+        # Asking the servers takes far longer than reading the folders, so it has
+        # batches and a timer of its own and never delays a look at the disk.
+        self._server_scans = ScanCoordinator(self)
+        self._server_scheduler = AutoCheckScheduler(self)
+        self._auto_pulls = PullCoordinator(self, work=puller.pull_one)
 
         # Slow actions run here, off the window's thread, with an hourglass that
         # shows them without getting in the way of anything else.
@@ -599,7 +623,13 @@ class MainWindow(QMainWindow):
         self._scans.result_ready.connect(self._on_scan_result)
         self._scans.progress.connect(self._sidebar.set_scan_progress)
         self._scans.batch_finished.connect(self._on_scan_batch_finished)
-        self._scheduler.due.connect(lambda: self._start_scan(""))
+        self._scheduler.due.connect(lambda: self._start_scan("", online=False))
+        self._server_scans.result_ready.connect(self._on_scan_result)
+        self._server_scans.batch_finished.connect(self._on_server_batch_finished)
+        self._server_scheduler.due.connect(self._start_server_scan)
+        self._auto_pulls.result_ready.connect(self._on_auto_pull_result)
+        self._auto_pulls.batch_finished.connect(self._on_auto_pulls_finished)
+        self._changes.ai_discard_requested.connect(self._discard_ai_draft)
 
         self._update_banner.action_clicked.connect(self._on_update_banner_action)
 
@@ -776,6 +806,7 @@ class MainWindow(QMainWindow):
         self._state = state
 
         self._repo_label.setText(entry.name)
+        self._offer_ai_draft()
         if not state.ok:
             self._branch_label.setText("")
             self._show_notice("error.title", state.error_key, "danger")
@@ -1659,7 +1690,16 @@ class MainWindow(QMainWindow):
                 self._report_for(entry, outcome.failure)
             return
 
+        # A suggestion that has been used is done with; a newer one stays.
+        suggestion = ai_drafts.load(entry.path)
+        applied = self._ai_applied.pop(entry.key, None)
+        if suggestion is not None and (
+            applied == (suggestion.summary, suggestion.description)
+            or suggestion.summary == draft.summary.strip()
+        ):
+            ai_drafts.discard(entry.path)
         if self._is_current(entry):
+            self._changes.hide_ai_hint()
             # Only what was saved is cleared: somebody who started the next message
             # while this one was being saved keeps it.
             if self._changes.commit_draft() == draft:
@@ -3602,12 +3642,14 @@ class MainWindow(QMainWindow):
 
     # -------------------------------------------------------------------- scans
 
-    def _start_scan(self, key: str) -> bool:
+    def _start_scan(self, key: str, online: bool = True) -> bool:
         """
         Scans one repository, or all of them.
 
         Args:
             key: Registry key, or an empty string for every repository.
+            online: Whether the servers may be asked as well, which also needs the
+                setting that allows it.
 
         Returns:
             bool: True when the batch started. A batch is refused while another
@@ -3620,7 +3662,9 @@ class MainWindow(QMainWindow):
         if not entries:
             return False
         started = self._scans.start(
-            scanner.build_requests(entries, self._settings.check_online_automatically)
+            scanner.build_requests(
+                entries, online and self._settings.check_online_automatically
+            )
         )
         if not started and self._scans.is_running:
             # A request made while another batch runs is kept, not dropped: the
@@ -3631,7 +3675,198 @@ class MainWindow(QMainWindow):
             # An empty key means every project, and covers any single one.
             if self._pending_scan_key != "":
                 self._pending_scan_key = key
+                self._pending_scan_online = online
+            elif not key:
+                self._pending_scan_online = self._pending_scan_online or online
         return started
+
+    def _configure_checks(self) -> None:
+        """
+        Applies the two background intervals.
+
+        Returns:
+            None
+        """
+
+        self._scheduler.configure(self._settings.auto_check_minutes)
+        self._server_scheduler.configure(
+            self._settings.server_check_minutes
+            if self._settings.check_online_automatically
+            else 0
+        )
+
+    def _start_server_scan(self) -> None:
+        """
+        Asks the servers about every project, beside whatever else is checked.
+
+        Returns:
+            None
+        """
+
+        if self._closing or not self._settings.check_online_automatically:
+            return
+        self._server_scans.start(scanner.build_requests(self._registry.entries, True))
+
+    def _on_server_batch_finished(self) -> None:
+        """
+        Applies what the servers said, and updates projects when that is wanted.
+
+        Returns:
+            None
+        """
+
+        if self._closing:
+            return
+        self._save_registry()
+        self._sidebar.resort()
+        self._sidebar.refresh_summary()
+        self._start_auto_pull()
+
+    def _start_auto_pull(self) -> None:
+        """
+        Fast-forwards the projects with news on the server and no work of their own.
+
+        ``puller.pull_one`` checks each project again and leaves anything unclear
+        alone, so this only picks who is worth asking.
+
+        Returns:
+            None
+        """
+
+        # A dialog may be working on a project right now, so wait for the next round.
+        if not self._settings.auto_pull or QApplication.activeModalWidget() is not None:
+            return
+        busy = self._tasks.busy_keys()
+        waiting = [
+            entry
+            for entry in self._registry.entries
+            if (entry.status.incoming or entry.status.behind)
+            and not entry.status.is_dirty
+            and not entry.status.ahead
+            and entry.key not in busy
+        ]
+        if waiting and not self._auto_pulls.is_running:
+            self._auto_pulled = 0
+            self._auto_pulls.start(puller.build_jobs(waiting))
+
+    def _on_auto_pull_result(self, result: puller.PullResult) -> None:
+        """
+        Counts a project the background pull moved.
+
+        Args:
+            result: Outcome for one project.
+
+        Returns:
+            None
+        """
+
+        if result.changed:
+            self._auto_pulled += 1
+
+    def _on_auto_pulls_finished(self) -> None:
+        """
+        Shows what the background pull brought.
+
+        Returns:
+            None
+        """
+
+        if self._closing:
+            return
+        self._start_scan("", online=False)
+        if not self._auto_pulled:
+            return
+        self._reload_current()
+        self.statusBar().showMessage(
+            i18n.plural(self._auto_pulled, "auto_pull.done_one", "auto_pull.done_many"), 10000
+        )
+
+    # ------------------------------------------------------------- ai drafts
+
+    def _watch_ai_drafts(self) -> None:
+        """
+        Notices messages and commits that ``branchly-cli`` leaves behind.
+
+        Returns:
+            None
+        """
+
+        folder = ai_drafts.drafts_dir()
+        try:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        except OSError:
+            # Drafts are still read whenever a project is opened or focused.
+            return
+        self._draft_watcher = QFileSystemWatcher([str(folder)], self)
+        self._draft_watcher.directoryChanged.connect(self._on_ai_change)
+
+    def _on_ai_change(self, _path: str = "") -> None:
+        """
+        Takes in something ``branchly-cli`` just did.
+
+        Args:
+            _path: The watched folder.
+
+        Returns:
+            None
+        """
+
+        if self._closing:
+            return
+        self._start_scan("", online=False)
+        self._reload_current()
+
+    def _offer_ai_draft(self) -> None:
+        """
+        Puts a suggested message into the empty commit box of the current project.
+
+        Text the user typed is never replaced.
+
+        Returns:
+            None
+        """
+
+        entry = self._entry
+        if entry is None:
+            return
+        draft = ai_drafts.load(entry.path) if self._settings.ai_suggest else None
+        if draft is not None and self._state is not None and self._state.ok and self._state.is_clean:
+            # Whatever it described has been committed some other way.
+            ai_drafts.discard(entry.path)
+            draft = None
+        box = self._changes.commit_draft()
+        ours = self._ai_applied.get(entry.key) == (box.summary, box.description)
+        if draft is None:
+            if ours:
+                self._ai_applied.pop(entry.key, None)
+                self._changes.clear_draft()
+            self._changes.hide_ai_hint()
+            return
+        suggested = (draft.summary, draft.description)
+        untouched = not (box.summary.strip() or box.description.strip() or box.amend)
+        if not (untouched or ours or (box.summary, box.description) == suggested):
+            self._changes.hide_ai_hint()
+            return
+        if (box.summary, box.description) != suggested:
+            self._changes.set_draft(CommitDraft(summary=draft.summary, description=draft.description))
+        self._ai_applied[entry.key] = suggested
+        self._changes.show_ai_hint(draft.author, draft.created)
+
+    def _discard_ai_draft(self) -> None:
+        """
+        Throws the suggested message of the current project away.
+
+        Returns:
+            None
+        """
+
+        entry = self._entry
+        if entry is None:
+            return
+        ai_drafts.discard(entry.path)
+        self._ai_applied.pop(entry.key, None)
+        self._changes.clear_draft()
+        self._changes.hide_ai_hint()
 
     def _schedule_current_scan(self) -> None:
         """
@@ -3681,7 +3916,12 @@ class MainWindow(QMainWindow):
             None
         """
 
-        if self._closing or self._entry is None or not self._focus_throttle.allow():
+        if self._closing or not self._focus_throttle.allow():
+            return
+        # Every project, not only the open one: coming back from another program
+        # is when work done elsewhere has to show up at once.
+        self._start_scan("", online=False)
+        if self._entry is None:
             return
         self._reload_current()
         self._reload_diff()
@@ -3714,11 +3954,14 @@ class MainWindow(QMainWindow):
         """
 
         key = self._pending_scan_key
+        # A single project is always checked in full, which costs one question.
+        online = self._pending_scan_online or bool(key)
         self._pending_scan_key = None
+        self._pending_scan_online = False
         if self._closing or key is None:
             return
         if not key or self._find(key) is not None:
-            self._start_scan(key)
+            self._start_scan(key, online=online)
 
     def _on_scan_batch_finished(self) -> None:
         """
@@ -4307,7 +4550,8 @@ class MainWindow(QMainWindow):
         self._pull_requests.set_show_avatars(self._settings.show_avatars)
         self._github.set_token(token_store.load() if self._settings.github_enabled else "")
         self._viewer_login = ""
-        self._scheduler.configure(self._settings.auto_check_minutes)
+        self._configure_checks()
+        self._offer_ai_draft()
         self._reload_github()
 
         if self._settings.language != previous_language:
@@ -4778,6 +5022,8 @@ class MainWindow(QMainWindow):
         self._switch_scan_timer.stop()
         self._pending_scan_key = None
         self._scheduler.stop()
+        self._server_scheduler.stop()
+        self._server_scans.cancel()
         self._pull_requests.stop()
         self._github_runner.stop()
         if self._update_thread is not None:
@@ -4786,6 +5032,8 @@ class MainWindow(QMainWindow):
             self._update_thread = None
         self._github.close()
         self._scans.wait(5000)
+        self._server_scans.wait(15000)
+        self._auto_pulls.wait(30000)
         self._tasks.shutdown(5000)
         self._save_registry()
         save_settings(self.collect_settings())

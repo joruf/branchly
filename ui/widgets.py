@@ -187,6 +187,7 @@ class InlineMessage(QFrame):
         detail: str = "",
         token: str = "info",
         parent: QWidget | None = None,
+        inline: bool = False,
     ) -> None:
         """
         Args:
@@ -194,9 +195,12 @@ class InlineMessage(QFrame):
             detail: Explanation in plain language.
             token: Theme token naming the accent colour.
             parent: Parent widget.
+            inline: Whether the buttons stand beside the headline instead of on a
+                row of their own, for a slim strip in a narrow column.
         """
 
         super().__init__(parent)
+        self._inline = inline
         self._token = token
         self._click_action = ""
         self.setObjectName("InlineMessage")
@@ -218,17 +222,25 @@ class InlineMessage(QFrame):
         self._detail.setVisible(bool(detail))
         self._detail.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
-        layout.addWidget(self._title)
-        layout.addWidget(self._detail)
-
         self._buttons = QHBoxLayout()
-        self._buttons.setContentsMargins(0, 6, 0, 0)
         self._buttons.setSpacing(8)
-        self._buttons.addStretch(1)
-        self._button_row = QWidget()
-        self._button_row.setLayout(self._buttons)
-        self._button_row.setVisible(False)
-        layout.addWidget(self._button_row)
+        if inline:
+            layout.setContentsMargins(12, 8, 8, 8)
+            head = QHBoxLayout()
+            head.setSpacing(8)
+            head.addWidget(self._title, 1)
+            head.addLayout(self._buttons)
+            layout.addLayout(head)
+            layout.addWidget(self._detail)
+        else:
+            layout.addWidget(self._title)
+            layout.addWidget(self._detail)
+            self._buttons.setContentsMargins(0, 6, 0, 0)
+            self._buttons.addStretch(1)
+            self._button_row = QWidget()
+            self._button_row.setLayout(self._buttons)
+            self._button_row.setVisible(False)
+            layout.addWidget(self._button_row)
 
         self.refresh()
 
@@ -297,7 +309,8 @@ class InlineMessage(QFrame):
             button.setObjectName("Primary")
         button.clicked.connect(lambda: self.action_clicked.emit(action_id))
         self._buttons.addWidget(button)
-        self._button_row.setVisible(True)
+        if not self._inline:
+            self._button_row.setVisible(True)
         return button
 
     def clear_actions(self) -> None:
@@ -313,7 +326,8 @@ class InlineMessage(QFrame):
             widget = item.widget() if item is not None else None
             if widget is not None:
                 widget.deleteLater()
-        self._button_row.setVisible(False)
+        if not self._inline:
+            self._button_row.setVisible(False)
         self.set_click_action("")
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt override

@@ -32,7 +32,7 @@
 | Hinzufügen / Repository | Projekt aufnehmen. Kurze Labels, volle Beschriftung im Tooltip |
 | Suchfeld | Filtert Name und Pfad, auch in zugeklappten Kategorien |
 | Sortierung | Fünf Ordnungen; Favoriten stehen immer oben |
-| Projekte mit Änderungen zuerst | Zweites Kriterium vor der gewählten Ordnung: Konflikte, ungespeicherte Arbeit, wartende Commits, dann der Rest, jede Gruppe in der gewählten Ordnung |
+| Projekte mit Änderungen zuerst | Zeigt über den Kategorien den Block „Mit Änderungen“, A bis Z; ausgeblendet, wenn leer. Die Projekte bleiben zusätzlich in ihrer Kategorie |
 | Kategorie-Kopf | Name und Anzahl, auf- und zuklappbar, Zustand wird gespeichert |
 | Projektzeile | Sternchen, Name, Badges. Fehlender Ordner wird rot mit `!` markiert |
 | Tooltip der Zeile | `repo_tooltip()`: Name, Serveradresse, lokaler Pfad, Prüfzeitpunkt |
@@ -90,6 +90,9 @@ anhakbar, sie können erst nach der Entscheidung gespeichert werden.
 
 Unten die Commit-Box. Der Button ist deaktiviert, solange keine Datei angehakt oder
 keine Kurzfassung geschrieben ist; der Tooltip sagt, was fehlt.
+
+Über den Commit-Feldern erscheint bei einem Vorschlag von `branchly-cli` ein
+schmaler Streifen mit *Verwerfen*.
 
 ## Reiter Graph (`ui/graph_view.py`)
 
@@ -190,7 +193,8 @@ Abschluss. Die Ergebnis-Spalte bekommt einen farbigen Rahmen, sobald gewählt is
 
 ## Einstellungen (`ui/settings_dialog.py`)
 
-Vier Reiter: Allgemein, Automatische Prüfung, Gegenüberstellung, GitHub. Das
+Fünf Reiter: Allgemein, Automatische Prüfung, Gegenüberstellung, GitHub,
+KI-Zugriff. Das
 Erscheinungsbild steht nicht mehr darunter, es liegt in der Menüleiste.
 Bearbeitet wird eine Kopie, Abbrechen lässt wirklich alles, wie es war. Nur der
 GitHub-Reiter hat sofortige Wirkung: ein gespeichertes Token wird augenblicklich
@@ -248,7 +252,7 @@ Rückfrage installiert, und der Neustart passiert erst, wenn das Fenster weg ist
 
 ## Wann sich das Fenster aktualisiert
 
-Beim Fokuswechsel (`changeEvent`) und beim Projektwechsel (`_activate`), zusätzlich
+Beim Fokuswechsel (`changeEvent`, Ordner aller Projekte) und beim Projektwechsel (`_activate`), zusätzlich
 zum Intervall und zum Start. Beides ist gebremst: der Fokus über eine Drossel auf
 zwei Sekunden, der Projektwechsel über einen 300-ms-Timer, der bei jedem weiteren
 Wechsel neu anläuft.
