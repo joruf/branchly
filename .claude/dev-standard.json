@@ -1,0 +1,5 @@
+{
+  "check": "{python} validate.py",
+  "ignore": ["docs/*", "*.md"],
+  "secret_ignore": ["tests/*"]
+}

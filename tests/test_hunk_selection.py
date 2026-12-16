@@ -281,7 +281,7 @@ class PartialCommitTests(unittest.TestCase):
         os.environ["XDG_CONFIG_HOME"] = str(base / "config")
         repo = build_repo(base / "work")
         window = MainWindow(
-            AppSettings(auto_check_minutes=0, github_enabled=False, language="en")
+            AppSettings(auto_check_minutes=0, github_enabled=False, check_updates=False, language="en")
         )
         self.addCleanup(window.close)
         _outcome, entry = window._registry.add(repo)

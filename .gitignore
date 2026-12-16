@@ -24,3 +24,9 @@ repos.json
 *.swp
 .DS_Store
 Thumbs.db
+
+# Development workflow standard
+.env
+.claude/settings.local.json
+docs/handoff/
+!.claude/settings.json

@@ -300,7 +300,7 @@ class WindowTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as base:
             os.environ["XDG_CONFIG_HOME"] = str(Path(base) / "config")
-            window = MainWindow(AppSettings(auto_check_minutes=0, github_enabled=False, language="en"))
+            window = MainWindow(AppSettings(auto_check_minutes=0, github_enabled=False, check_updates=False, language="en"))
             self.addCleanup(window.close)
             menus = {
                 menu.text(): [action.text() for action in menu.menu().actions()]
