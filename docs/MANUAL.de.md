@@ -190,7 +190,7 @@ bekommt es den Namen des neuen. Branchly prüft die Wahl:
 Das Sternchen links neben dem Namen heftet ein Projekt **innerhalb seiner
 Kategorie** nach oben. Das gilt in jeder Sortierung, dafür ist es da.
 
-Sortierungen: Name A–Z, Name Z–A, neueste Änderung zuerst, zuletzt geöffnet
+Sortierungen: Name A - Z, Name Z - A, neueste Änderung zuerst, zuletzt geöffnet
 zuerst, eigene Reihenfolge.
 
 Darunter steht der Haken **Projekte mit Änderungen zuerst**. Mit Haken steht

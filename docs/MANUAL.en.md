@@ -186,7 +186,7 @@ folder's name. Branchly checks the choice:
 The star to the left of the name pins a project to the top **within its
 category**. That holds in every sort order, which is the point of it.
 
-Sort orders: name A–Z, name Z–A, newest change first, recently opened first,
+Sort orders: name A - Z, name Z - A, newest change first, recently opened first,
 your own order.
 
 Below it is the tick **Projects with changes first**. With the tick, a block

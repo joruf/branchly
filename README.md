@@ -17,7 +17,7 @@ something new", locally *and* on the server.
   itself on the first start, and never brings it up again
 - Free-form categories you can collapse and expand; the state is remembered
 - A star per project pins it to the top of its category
-- Sorting: A–Z, Z–A, newest change first, recently opened first, projects with
+- Sorting: A - Z, Z - A, newest change first, recently opened first, projects with
   changes first, or your own order
 - A block on top lists every project with changes, from A to Z
 - Folders are checked in the background and whenever the window comes to the front
