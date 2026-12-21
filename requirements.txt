@@ -2,11 +2,10 @@
 # version with breaking API/behavior changes and break the whole app on the next
 # fresh install. Bump these deliberately, then test, rather than floating.
 #
-# Pin Essentials + Addons explicitly alongside the meta package: installing only
-# the meta package can leave a partial tree behind on an interrupted run.
-PySide6==6.11.1
+# Only Essentials, not the PySide6 meta package: the meta package pulls in
+# PySide6_Addons (WebEngine, 3D, charts ...), about 400 MB that Branchly never
+# imports. The app uses QtCore, QtGui and QtWidgets only.
 PySide6_Essentials==6.11.1
-PySide6_Addons==6.11.1
 shiboken6==6.11.1
 
 # GitHub REST API calls (pull requests, issues, checks, avatars).

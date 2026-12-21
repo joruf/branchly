@@ -645,7 +645,7 @@ class BuildScriptTests(unittest.TestCase):
     def test_the_build_carries_the_pinned_packages_and_pyinstaller(self) -> None:
         packages = self.build.bundled_packages()
         self.assertTrue(packages[0].startswith("pyinstaller"))
-        self.assertIn("PySide6==6.11.1", packages)
+        self.assertIn("PySide6_Essentials==6.11.1", packages)
         self.assertTrue(any(item.startswith("keyring==") for item in packages))
 
     def test_the_build_carries_what_the_program_reads_at_run_time(self) -> None:

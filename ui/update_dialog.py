@@ -14,6 +14,8 @@ not, so it waits.
 
 from __future__ import annotations
 
+import atexit
+
 from PySide6.QtCore import QObject, Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QDialog,
@@ -28,7 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 import i18n
-from constants import APP_NAME, APP_VERSION_LABEL
+from constants import APP_NAME, APP_VERSION_LABEL, UPDATE_TIMEOUT
 from services import updater
 from ui.widgets import InlineMessage
 
@@ -93,6 +95,54 @@ class UpdateWorker(QObject):
             self.applied.emit(updater.apply())
             return
         self.checked.emit(updater.check())
+
+
+# Threads whose window closed while a network call was still running. They are
+# kept here, outside any parent, so Qt never destroys a running QThread (which
+# aborts the whole process); they leave the list when they finish.
+_RETIRED: list[tuple[QThread, QObject | None]] = []
+
+
+def retire_thread(thread: QThread, worker: QObject | None) -> None:
+    """
+    Lets a thread that did not stop in time finish on its own.
+
+    Args:
+        thread: The thread that is still running.
+        worker: Its worker, kept alive until the thread is done.
+
+    Returns:
+        None
+    """
+
+    thread.setParent(None)
+    entry = (thread, worker)
+    _RETIRED.append(entry)
+
+    def forget() -> None:
+        if entry in _RETIRED:
+            _RETIRED.remove(entry)
+        thread.deleteLater()
+
+    thread.finished.connect(forget)
+
+
+def wait_for_retired_threads() -> None:
+    """
+    Gives threads that are still running a last chance to end before exit.
+
+    A request already in flight cannot be cancelled, but it has a timeout, so
+    the wait is bounded by it.
+
+    Returns:
+        None
+    """
+
+    for thread, _worker in list(_RETIRED):
+        thread.wait((UPDATE_TIMEOUT + 5) * 1000)
+
+
+atexit.register(wait_for_retired_threads)
 
 
 def build_update_thread(install: bool, parent: QObject | None = None) -> tuple[QThread, UpdateWorker]:

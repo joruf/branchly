@@ -123,7 +123,7 @@ from ui.settings_dialog import SettingsDialog
 from ui.sidebar import Sidebar
 from ui.signin_dialog import SignInDialog
 from ui.tag_dialog import TagDialog
-from ui.update_dialog import UpdateDialog, build_update_thread, describe_update
+from ui.update_dialog import UpdateDialog, build_update_thread, describe_update, retire_thread
 from ui.widgets import FlowLayout, InlineMessage, refresh_theme_aware
 
 TAB_CHANGES = 0
@@ -4678,6 +4678,31 @@ class MainWindow(QMainWindow):
         self._update_worker = worker
         thread.start()
 
+    def _stop_update_thread(self, wait_ms: int) -> None:
+        """
+        Stops the update check thread, or lets it finish on its own.
+
+        A check that is still waiting for GitHub cannot be cancelled. Dropping
+        its thread then would make Qt abort the process, so a thread that does
+        not end in time is handed over to ``retire_thread``.
+
+        Args:
+            wait_ms: How long to wait for the thread to end.
+
+        Returns:
+            None
+        """
+
+        thread = self._update_thread
+        worker = self._update_worker
+        self._update_thread = None
+        self._update_worker = None
+        if thread is None:
+            return
+        thread.quit()
+        if not thread.wait(wait_ms):
+            retire_thread(thread, worker)
+
     def _on_update_checked(self, info: updater.UpdateInfo) -> None:
         """
         Announces a new version, and says nothing at all otherwise.
@@ -4692,11 +4717,7 @@ class MainWindow(QMainWindow):
             None
         """
 
-        if self._update_thread is not None:
-            self._update_thread.quit()
-            self._update_thread.wait(5000)
-            self._update_thread = None
-        self._update_worker = None
+        self._stop_update_thread(5000)
 
         if not info.known:
             return
@@ -5039,10 +5060,7 @@ class MainWindow(QMainWindow):
         self._auto_pulls.cancel()
         self._pull_requests.stop()
         self._github_runner.stop()
-        if self._update_thread is not None:
-            self._update_thread.quit()
-            self._update_thread.wait(2000)
-            self._update_thread = None
+        self._stop_update_thread(2000)
         self._github.close()
         self._scans.wait(5000)
         self._server_scans.wait(15000)

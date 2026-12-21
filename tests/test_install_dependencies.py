@@ -27,7 +27,7 @@ class PinParsingTests(unittest.TestCase):
     def test_real_requirements_file_has_pins(self) -> None:
         pins = install_mod.parse_pinned_requirements()
         names = {pin.name for pin in pins}
-        self.assertIn("PySide6", names)
+        self.assertIn("PySide6_Essentials", names)
         self.assertTrue(all(pin.version for pin in pins))
 
 
