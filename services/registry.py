@@ -556,7 +556,9 @@ class Registry:
         needle = query.strip().lower()
         return not needle or needle in entry.name.lower() or needle in str(entry.path).lower()
 
-    def grouped(self, sort_mode: str, query: str = "") -> list[tuple[Category, list[RepoEntry]]]:
+    def grouped(
+        self, sort_mode: str, query: str = "", exclude: frozenset[str] = frozenset()
+    ) -> list[tuple[Category, list[RepoEntry]]]:
         """
         Arranges entries into the groups the sidebar renders.
 
@@ -565,6 +567,8 @@ class Registry:
             query: Case-insensitive filter on the display name and path. A search
                 looks through every group, including folded ones — hiding a match
                 because its category happens to be shut would be baffling.
+            exclude: Registry keys of projects to leave out, for projects that
+                are already listed in the block above the categories.
 
         Returns:
             list[tuple[Category, list[RepoEntry]]]: Groups in display order.
@@ -576,7 +580,7 @@ class Registry:
         for category in self._categories:
             buckets.setdefault(category.name, [])
         for entry in self._entries:
-            if not self._matches(entry, query):
+            if entry.key in exclude or not self._matches(entry, query):
                 continue
             buckets.setdefault(entry.category, []).append(entry)
 

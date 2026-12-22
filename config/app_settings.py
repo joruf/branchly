@@ -183,6 +183,9 @@ class AppSettings:
         sort_mode: Sidebar sort order.
         sort_changes_first: Whether projects that need attention come first in
             the sidebar, with ``sort_mode`` deciding the order inside each group.
+        attention_only_once: Whether a project that shows in the "with changes"
+            block is left out of its own category until it is clean again. Only
+            has an effect while ``sort_changes_first`` is on.
         auto_check_minutes: Automatic check interval, 0 to disable.
         check_online_automatically: Whether the automatic check also contacts
             remotes. When False it only inspects the working trees, which needs
@@ -234,6 +237,7 @@ class AppSettings:
     language: str = DEFAULT_LANGUAGE
     sort_mode: str = DEFAULT_SORT_MODE
     sort_changes_first: bool = False
+    attention_only_once: bool = True
     auto_check_minutes: int = DEFAULT_AUTO_CHECK_MINUTES
     check_online_automatically: bool = True
     server_check_minutes: int = DEFAULT_SERVER_CHECK_MINUTES
@@ -278,6 +282,7 @@ class AppSettings:
             # still says so keeps meaning it, now as the tick next to the order.
             sort_changes_first=bool(self.sort_changes_first)
             or self.sort_mode == LEGACY_CHANGES_FIRST,
+            attention_only_once=self.attention_only_once is not False,
             auto_check_minutes=normalize_auto_check_minutes(self.auto_check_minutes),
             check_online_automatically=bool(self.check_online_automatically),
             server_check_minutes=normalize_auto_check_minutes(self.server_check_minutes),

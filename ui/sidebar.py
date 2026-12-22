@@ -281,6 +281,7 @@ class Sidebar(QWidget):
         sort_mode: str,
         parent: QWidget | None = None,
         changes_first: bool = False,
+        attention_only_once: bool = True,
     ) -> None:
         """
         Args:
@@ -288,12 +289,14 @@ class Sidebar(QWidget):
             sort_mode: Initial sort order.
             parent: Parent widget.
             changes_first: Whether projects with changes start out on top.
+            attention_only_once: Whether those projects are left out of their category.
         """
 
         super().__init__(parent)
         self._registry = registry
         self._sort_mode = sort_mode
         self._changes_first = changes_first
+        self._attention_only_once = attention_only_once
         # Both are kept for the session only.
         self._attention_collapsed = False
         self._selected_in_attention = False
@@ -478,6 +481,21 @@ class Sidebar(QWidget):
         self._changes_first_box.blockSignals(False)
         self.refresh()
 
+    def set_attention_only_once(self, enabled: bool) -> None:
+        """
+        Chooses whether a project with changes is listed only in the top block.
+
+        Args:
+            enabled: True to leave it out of its category meanwhile.
+
+        Returns:
+            None
+        """
+
+        if enabled != self._attention_only_once:
+            self._attention_only_once = enabled
+            self.refresh()
+
     def _on_changes_first_toggled(self, checked: bool) -> None:
         """
         Applies a click on "with changes first".
@@ -627,7 +645,8 @@ class Sidebar(QWidget):
             parent.setExpanded(not self._attention_collapsed or bool(query.strip()))
 
         total_shown = 0
-        for category, entries in self._registry.grouped(self._sort_mode, query):
+        hidden = frozenset(entry.key for entry in attention) if self._attention_only_once else frozenset()
+        for category, entries in self._registry.grouped(self._sort_mode, query, hidden):
             total_shown += len(entries)
             parent = self._add_group(category.name, entries, self._rows)
             self._style_category_item(parent, category, len(entries))

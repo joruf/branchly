@@ -57,6 +57,8 @@
   "sort.name_desc": "Name Z–A",
   "sort.newest_commit": "Neueste Änderung zuerst",
   "sort.recent_opened": "Zuletzt geöffnet zuerst",
+  "settings.attention_only_once": "Projekte mit Änderungen nur oben zeigen, nicht noch einmal in ihrer Kategorie",
+  "tip.settings_attention_once": "Ist \"Projekte mit Änderungen zuerst\" an, steht ein Projekt mit Änderungen nur im Block oben und fehlt in seiner Kategorie, bis alles committet ist.",
   "sort.changes_first": "Projekte mit Änderungen zuerst",
   "sort.manual": "Eigene Reihenfolge",
   "category.new": "Neue Kategorie…",

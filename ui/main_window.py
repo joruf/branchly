@@ -275,6 +275,7 @@ class MainWindow(QMainWindow):
             self._settings.sort_mode,
             self._splitter,
             changes_first=self._settings.sort_changes_first,
+            attention_only_once=self._settings.attention_only_once,
         )
         self._sidebar.setMinimumWidth(260)
         self._splitter.addWidget(self._sidebar)
@@ -4559,6 +4560,7 @@ class MainWindow(QMainWindow):
 
         self._sidebar.set_sort_mode(self._settings.sort_mode)
         self._sidebar.set_sort_changes_first(self._settings.sort_changes_first)
+        self._sidebar.set_attention_only_once(self._settings.attention_only_once)
         self._pull_requests.set_show_avatars(self._settings.show_avatars)
         self._github.set_token(token_store.load() if self._settings.github_enabled else "")
         self._viewer_login = ""

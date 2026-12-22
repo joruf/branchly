@@ -181,7 +181,7 @@ class ShownOrderTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
         i18n.set_language("en")
 
-    def _window(self, base: Path, changes_first: bool = True):  # noqa: ANN202 - Qt at import time
+    def _window(self, base: Path, changes_first: bool = True, only_once: bool = False):  # noqa: ANN202 - Qt at import time
         from ui.main_window import MainWindow
 
         os.environ["XDG_CONFIG_HOME"] = str(base / "config")
@@ -192,6 +192,7 @@ class ShownOrderTests(unittest.TestCase):
                 check_updates=False,
                 language="en",
                 sort_changes_first=changes_first,
+                attention_only_once=only_once,
             )
         )
         self.addCleanup(window.close)
@@ -352,6 +353,51 @@ class ShownOrderTests(unittest.TestCase):
             self.assertEqual(["alpha", "bravo"], by_category["Work"])
             self.assertEqual(["bravo"], by_category[ATTENTION_GROUP])
             self.assertEqual(["charlie"], by_category[""])
+
+    def test_only_once_leaves_the_project_out_of_its_category(self) -> None:
+        with TemporaryDirectory() as base, temp_repo() as a, temp_repo() as b, temp_repo() as c:
+            window = self._window(Path(base), only_once=True)
+            self._add(window, a, "alpha")
+            self._add(window, b, "bravo")
+            self._add(window, c, "charlie")
+            window._sidebar.refresh()
+            b.write("dirty.txt", "x\n")
+
+            self._check_everything(window)
+
+            self.assertEqual(["bravo", "alpha", "charlie"], self._shown(window))
+
+    def test_only_once_brings_the_project_back_when_it_is_clean(self) -> None:
+        with TemporaryDirectory() as base, temp_repo() as a, temp_repo() as b:
+            window = self._window(Path(base), only_once=True)
+            self._add(window, a, "alpha")
+            self._add(window, b, "bravo")
+            window._sidebar.refresh()
+            b.write("dirty.txt", "x\n")
+            self._check_everything(window)
+            self.assertEqual(["bravo", "alpha"], self._shown(window))
+
+            (b.root / "dirty.txt").unlink()
+            self._check_everything(window)
+
+            self.assertEqual(["alpha", "bravo"], self._shown(window))
+
+    def test_switching_it_off_lists_the_project_twice_again(self) -> None:
+        with TemporaryDirectory() as base, temp_repo() as a, temp_repo() as b:
+            window = self._window(Path(base), only_once=True)
+            self._add(window, a, "alpha")
+            self._add(window, b, "bravo")
+            window._sidebar.refresh()
+            b.write("dirty.txt", "x\n")
+            self._check_everything(window)
+
+            window._sidebar.set_attention_only_once(False)
+
+            self.assertEqual(["bravo", "alpha", "bravo"], self._shown(window))
+
+    def test_the_setting_is_on_by_default_and_survives_the_dialog(self) -> None:
+        self.assertTrue(AppSettings().attention_only_once)
+        self.assertFalse(AppSettings(attention_only_once=False).normalized().attention_only_once)
 
 
 if __name__ == "__main__":

@@ -188,6 +188,13 @@ class SettingsDialog(QDialog):
         self._sort_changes_first.setChecked(self._original.sort_changes_first)
         form.addRow("", self._sort_changes_first)
 
+        self._attention_once = QCheckBox(i18n.t("settings.attention_only_once"), page)
+        self._attention_once.setToolTip(i18n.t("tip.settings_attention_once"))
+        self._attention_once.setChecked(self._original.attention_only_once)
+        self._attention_once.setEnabled(self._original.sort_changes_first)
+        self._sort_changes_first.toggled.connect(self._attention_once.setEnabled)
+        form.addRow("", self._attention_once)
+
         self._bulk_close = QCheckBox(i18n.t("settings.bulk_close_when_done"), page)
         self._bulk_close.setToolTip(i18n.t("tip.settings_bulk_close"))
         self._bulk_close.setChecked(self._original.bulk_close_when_done)
@@ -630,6 +637,7 @@ class SettingsDialog(QDialog):
             language=str(self._language.currentData() or self._original.language),
             sort_mode=str(self._sort.currentData() or self._original.sort_mode),
             sort_changes_first=self._sort_changes_first.isChecked(),
+            attention_only_once=self._attention_once.isChecked(),
             auto_check_minutes=int(self._interval.currentData() or 0),
             check_online_automatically=bool(self._server_interval.currentData()),
             server_check_minutes=int(self._server_interval.currentData() or 0),
