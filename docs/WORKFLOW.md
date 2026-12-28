@@ -1,6 +1,6 @@
 # Development workflow standard
 
-Version 0.7. This file holds what a session needs for every task. It puts speed, parallel work and low token use
+Version 0.8. This file holds what a session needs for every task. It puts speed, parallel work and low token use
 first: work flows from plan to commit without a stop for review, cheap automatic guards run all the time, and the
 expensive review runs once for a whole batch.
 `WORKFLOW-reference.md`, stored next to it, is read **only by section and only when needed**: checklists and prompts
@@ -97,7 +97,8 @@ HARD rules, enforced by the hooks (details in reference 8). They cost no tokens 
   owner for each call. Reading git calls are free. Push, tag, amend, merge, rebase, reset, restore, stash, clean,
   `--force`, `--no-verify` and `gh pr create` are blocked. Only the orchestrator commits. Search for text that
   contains the word git with the search tool, not in the shell.
-- **H2 External drives are read-only**: network drives, UNC paths, removable media, every non-system drive.
+- **H2 External drives are read-only**: network drives, UNC paths, removable media, every non-system drive. On Linux:
+  `/media`, `/run/media`, `/mnt`, gvfs mounts and every network mount (nfs, cifs, sshfs).
 - **H3 One check run per batch.** Unchecked changes do not block the end of a turn; the commit gate demands the green
   run. A red run for the files as they are blocks until it is fixed.
 - **H4 The guards guard themselves.** `.claude/settings*.json`, `.claude/dev-standard.json` and `.claude/hooks/` change

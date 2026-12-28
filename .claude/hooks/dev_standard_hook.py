@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dev workflow standard 0.7: hooks and check runner. Python 3.8+, stdlib only.
+"""Dev workflow standard 0.8: hooks and check runner. Python 3.8+, stdlib only.
 
   start     SessionStart                                                tells the session what the folder lacks
   pre       PreToolUse   Read|Write|Edit|NotebookEdit|Bash|PowerShell   log, H1, H2, setup gate, H4, R12 in one process
@@ -25,7 +25,7 @@ import sys
 import tempfile
 import time
 
-VERSION = "0.7"
+VERSION = "0.8"
 # Step names every validation script carries, each with a command or with a reason why the project has none.
 STEP_NAMES = ("format", "lint", "types", "build", "tests", "coverage", "audit", "sast")
 # What is versioned with the project, so that every clone gets the same guards.
@@ -78,6 +78,13 @@ SYSTEM_DRIVE = (os.environ.get("SystemDrive") or "C:").upper()
 DRIVE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]):[\\/]")
 MOUNT = re.compile(r"(?<![\w/.:])/([A-Za-z])/")
 UNC = re.compile(r"\\\\[^\\/\s\"']+[\\/]")
+# Linux has no drive letters. External are the folders where removable media and manual or desktop mounts appear, and
+# every mount of a network file system, wherever it sits (the root file system excepted).
+EXTERNAL_DIRS = re.compile(r"/(?:media|mnt|run/media|run/user/[^/]+/gvfs)(?:/|$)|/(?:home/[^/]+|root)/\.gvfs(?:/|$)")
+NETWORK_FS = frozenset((
+    "nfs", "nfs4", "cifs", "smb3", "smbfs", "afs", "ceph", "glusterfs", "davfs", "sshfs", "fuse.sshfs", "fuse.ceph",
+    "fuse.glusterfs", "fuse.davfs2", "fuse.rclone", "fuse.curlftpfs", "fuse.gvfsd-fuse"))
+MOUNTS_FILE = "/proc/self/mounts"
 REDIRECT = re.compile(r">>?\s*[\"']?([^\s\"']+)")
 MUTATE = re.compile(
     r"\b(?:rm|del|erase|rmdir|mkdir|mv|move|ren|rename|touch|tee|truncate|ln|set-content|"
@@ -117,10 +124,17 @@ SETUP_FILE = re.compile(r"(?:\.claude/|docs/|CLAUDE\.md$|README|DESIGN\.md$|vali
 RAW_COLOR =r":[^;{}]*#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b"
 
 
+# Permission modes in which a question is not answered by a person: an "ask" would decide itself.
+SELF_ANSWERING = ("auto", "bypassPermissions", "dontAsk")
+MODE = ""
+
+
 def payload(strict=False):
+    global MODE
     try:
         p = json.load(sys.stdin)
         if isinstance(p, dict):
+            MODE = str(p.get("permission_mode") or "")
             return p
     except Exception:
         pass
@@ -136,6 +150,9 @@ def block(msg):
 
 
 def ask(msg):
+    if MODE in SELF_ANSWERING:
+        block("%s%s[permission mode '%s' answers questions by itself, so there is no human gate: the call is blocked. "
+              "Tell the owner what you need; the owner switches to the default mode for this step.]" % (msg, "\n", MODE))
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": msg}}))
     sys.exit(0)
@@ -263,8 +280,66 @@ def run_covers(r, files, ck):
     return all(seen.get(rel) == mark for rel, mark in file_marks(r, files).items())
 
 
+def mount_table():
+    """{mount point: file system type}; of two mounts on one point the later one covers the earlier one."""
+    table = {}
+    try:
+        with open(MOUNTS_FILE, encoding="utf-8", errors="surrogateescape") as f:
+            for line in f:
+                fields = line.split()
+                if len(fields) > 2:  # blanks and the like are written as octal escapes
+                    point = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), fields[1])
+                    table[point] = fields[2]
+    except OSError:
+        pass  # no mount table: the folders of EXTERNAL_DIRS still count
+    return table
+
+
+def external_place(path, mounts):
+    """True when the absolute, normalized Linux path lies in an external place. Reads the text only."""
+    if EXTERNAL_DIRS.match(path):
+        return True
+    point = path
+    while point != "/":
+        if point in mounts:
+            return mounts[point] in NETWORK_FS
+        point = os.path.dirname(point)
+    return False
+
+
+def external_path(path, mounts):
+    """external_place for the path and for wherever its symlinks lead. Every step is judged by its text before the file
+    system is asked about it, so a dead share is never touched."""
+    path = "/" + os.path.normpath(path).lstrip("/")
+    for _ in range(40):
+        if external_place(path, mounts):
+            return True
+        parts, done = path.split("/")[1:], "/"
+        for i, part in enumerate(parts):
+            done = os.path.join(done, part)
+            try:
+                target = os.readlink(done)
+            except (OSError, ValueError):
+                continue  # not a link, or not there
+            path = os.path.normpath(os.path.join(os.path.dirname(done), target, *parts[i + 1:]))
+            break
+        else:
+            return False
+    return False
+
+
 def is_external(text):
+    """True when the text, a path or a piece of a shell command, names a place on an external drive."""
     if os.name != "nt":
+        mounts = mount_table()
+        # The whole text may be one path with blanks; otherwise every shell word is looked at, "of=/mnt/x" included.
+        for word in [text] + SHELL_TOKEN.findall(text):
+            word = word.strip().strip("\"'").replace("\\ ", " ")
+            if word.startswith("-") and "/" in word:  # -t/mnt/x
+                word = word[word.index("/"):]
+            word = os.path.expandvars(os.path.expanduser(word))
+            if word.startswith("/") and len(word) < 4096 and external_path(word, mounts):
+                return True
         return False
     for rx in (DRIVE, MOUNT):
         for m in rx.finditer(text):
@@ -283,7 +358,10 @@ def risky_write(cmd, hit):
         if MUTATE.search(seg) or MUTATE_CMD.match(seg):
             return seg.strip()
         if COPY.search(seg):
-            toks = re.findall(r"\"[^\"]*\"|'[^']*'|\S+", seg)
+            rest, word = seg, r"\S+"
+            if os.name != "nt":  # "2>/dev/null" is not the target, and "My\ Stick" is one word
+                rest, word = re.sub(r"(?<!\S)\d*>>?\s*[^\s]*", "", seg), r"(?:\\ |\S)+"
+            toks = re.findall(r"\"[^\"]*\"|'[^']*'|" + word, rest)
             if toks and hit(toks[-1]):
                 return seg.strip()
     return None

@@ -1,6 +1,6 @@
 # Development workflow standard: reference
 
-Version 0.7. Belongs to `WORKFLOW.md`, which holds the rules, and is stored next to it. Read only the section you
+Version 0.8. Belongs to `WORKFLOW.md`, which holds the rules, and is stored next to it. Read only the section you
 need: list the headings with a search for `^## ` and `^### `, then read that range.
 
 | Section | Read it when |
@@ -42,7 +42,13 @@ A project that does not exist yet starts with section B and comes back here.
    `Follow docs/WORKFLOW.md for every task. Every subagent prompt starts with the matching block from section 7.`
 7. **Run the self-test** from section 8.4. Every case must give the stated result. Fix the setup until they do.
    The last case is `doctor`: it must print `STRUCTURE-OK`. Until it does, H5 keeps development closed.
-8. **Report** to the owner: files created or changed, the check command you chose, anything you could not determine,
+8. **Opus Plan Mode, once per machine:** run `python install_opusplan.py --check` in the source folder of the standard.
+   If it reports gaps, name them to the owner and run it without `--check` after their OK. It serves VS Code, the
+   terminal and the desktop app (`Opus-Plan-Mode-einrichten.md`).
+9. **Claude for Chrome, once per machine:** check whether the browser extension is installed. If not, open
+   https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn in the owner's Chrome. The owner
+   adds the extension and signs in; no script does that for them. Without Chrome on the machine, say so and ask first.
+10. **Report** to the owner: files created or changed, the check command you chose, anything you could not determine,
    and that hooks apply to new sessions (or after reviewing them in `/hooks`). Then propose the commit (section 5).
 
 ## B. A new project: foundation first
@@ -236,6 +242,9 @@ echo {"tool_input":{"command":"ls J:\\x"}}                 | <PYTHON> S external
 echo {"tool_input":{"command":"rm J:\\x\\a.txt"}}          | <PYTHON> S external  [2]   (Windows)
 echo {"tool_input":{"command":"cp a.txt J:\\x\\"}}         | <PYTHON> S external  [2]   (Windows)
 echo {"tool_input":{"command":"cp J:\\x\\a.txt ."}}        | <PYTHON> S external  [0]
+echo {"tool_input":{"file_path":"/media/u/x/a.txt"}}       | <PYTHON> S external  [2]   (Linux)
+echo {"tool_input":{"command":"rm /mnt/x/a.txt"}}          | <PYTHON> S external  [2]   (Linux)
+echo {"tool_input":{"command":"cat /mnt/x/a.txt"}}         | <PYTHON> S external  [0]
 echo {"tool_input":{"file_path":"C:\\p\\.env"}}            | <PYTHON> S guard     [2]
 echo {"tool_input":{"file_path":"C:\\p\\.env.example"}}    | <PYTHON> S guard     [0]
 echo {"tool_input":{"command":"cat .env"}}                 | <PYTHON> S guard     [2]
@@ -285,6 +294,11 @@ after the fact. It is not rotated; the owner deletes old files.
 
 - The hooks are a guard rail against mistakes, not a wall against intent. H1, H2, H4 and R12 read the **command text**:
   a script that the command starts is not seen. The file-tool checks (Write, Edit, Read) are exact.
+- H2 on Linux knows the folders `/media`, `/run/media`, `/mnt` and gvfs, and the network file systems in the mount table
+  (nfs, cifs, sshfs and the like). A local disk mounted anywhere else counts as a system disk. Links are followed in
+  file-tool paths and absolute command words, not in relative ones: `cd /mnt/x; rm a.txt` is not seen, and neither is
+  `cd J:\; del a.txt` on Windows. Only the write verbs, redirects and copy commands the hook knows count as writes;
+  `rsync`, `dd`, `chmod`, `unzip -d` or `cp -t <folder>` are not among them.
 - H3 compares the git state (path, size, time of every uncommitted file). A file changed by a shell command **while** a
   check is running counts as checked for H3; the commit gate of H1 does not accept such a run. Without git, H3 only sees edits made through the Write, Edit and NotebookEdit tools.
 - A check command that rewrites tracked files changes the git state itself; put such paths into `ignore`.
@@ -304,7 +318,10 @@ after the fact. It is not rotated; the owner deletes old files.
   and files that are already staged.
 - H1 checks the form of a commit and the state of the validation run. It cannot see which reviews are owed or what
   the owner approved in the chat: the question it raises for `git add` and `git commit` is where the owner checks that.
-  A session whose permission mode answers such questions by itself has no human gate; do not run it that way.
+  A permission mode that answers such questions by itself (`auto`, `bypassPermissions`, `dontAsk`) has no human gate.
+  The hook reads `permission_mode` from the call and, in those modes, turns every question into a block, so nothing
+  that needs the owner passes unseen. Auto mode is therefore allowed as a default; for a commit or another guarded
+  step the owner switches to the default mode.
 
 ### 8.8 The validation script and the setup gate
 
@@ -521,8 +538,8 @@ Until CI exists, the handover says under Evidence that the check ran locally onl
 
 ## C. Changing this standard
 
-The standard is a project of its own: a git repository with `WORKFLOW.md`, this file, the picture, the hook, `tests/`
-and `CHANGELOG.md`.
+The standard is a project of its own: a git repository with `WORKFLOW.md`, this file, the picture, the hook, the Opus
+Plan Mode (`install_opusplan.py`, `opusplan/`, `agents/`), `tests/` and `CHANGELOG.md`.
 
 - A change is made in the source first and then copied unchanged into each project. A project never edits its copies.
   The user-level start hook reports a project whose copies differ from the source.
