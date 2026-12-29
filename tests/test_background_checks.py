@@ -144,6 +144,17 @@ class WindowTests(unittest.TestCase):
 
             self.assertEqual((False, []), (started, ran))
 
+    def test_no_direct_action_runs_on_a_project_being_updated(self) -> None:
+        with temp_repo() as repo:
+            window = self._window()
+            _outcome, entry = window._registry.add(repo.root)
+            window._entry = entry
+            self.assertFalse(window._busy_guard())
+
+            window._auto_pull_keys = {entry.key}
+
+            self.assertTrue(window._busy_guard())
+
     def test_news_on_the_server_is_pulled_only_with_the_switch(self) -> None:
         for switch in (False, True):
             with self.subTest(switch=switch), temp_repo_pair() as (mine, other, _server):

@@ -1444,16 +1444,13 @@ class MainWindow(QMainWindow):
         """
 
         entry = self._entry
-        if entry is None or not self._tasks.is_busy(entry.key):
+        if entry is None:
             return False
-        self.statusBar().showMessage(
-            i18n.t(
-                "tasks.busy",
-                name=entry.name,
-                action=i18n.t(self._tasks.label_for(entry.key)),
-            ),
-            5000,
-        )
+        pulling = entry.key in self._auto_pull_keys
+        if not pulling and not self._tasks.is_busy(entry.key):
+            return False
+        label = "tasks.pulling" if pulling else self._tasks.label_for(entry.key)
+        self.statusBar().showMessage(i18n.t("tasks.busy", name=entry.name, action=i18n.t(label)), 5000)
         return True
 
     def _is_current(self, entry: RepoEntry) -> bool:

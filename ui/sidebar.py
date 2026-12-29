@@ -657,7 +657,7 @@ class Sidebar(QWidget):
         self._suppress_selection = False
         self._restore_selection(reveal=False)
         self.refresh_summary()
-        self._update_placeholder(total_shown, query)
+        self._update_placeholder(total_shown + len(attention), query)
         # What is new stands on top, so a rebuilt list shows its upper end.
         self._tree.scrollToTop()
 

@@ -192,8 +192,10 @@ your own order.
 Below it is the tick **Projects with changes first**. With the tick, a block
 **With changes** stands at the very top, above the categories: every project of
 every category that needs you (conflicts, unsaved work, commits waiting to be
-sent or fetched), from A to Z. Each of them also stays in its category. When
-there is nothing to do, the block is hidden. Inside the categories the order from
+sent or fetched), from A to Z. While a project stands there, it is left out of
+its category. To list it there as well, switch off **Show projects with changes
+only at the top, not again in their category** in the settings. When there is
+nothing to do, the block is hidden. Inside the categories the order from
 the dropdown applies.
 
 When the list changes (something new, another order, a search), it shows its top

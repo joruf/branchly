@@ -32,7 +32,7 @@
 | Hinzufügen / Repository | Projekt aufnehmen. Kurze Labels, volle Beschriftung im Tooltip |
 | Suchfeld | Filtert Name und Pfad, auch in zugeklappten Kategorien |
 | Sortierung | Fünf Ordnungen; Favoriten stehen immer oben |
-| Projekte mit Änderungen zuerst | Zeigt über den Kategorien den Block „Mit Änderungen“, A bis Z; ausgeblendet, wenn leer. Die Projekte bleiben zusätzlich in ihrer Kategorie |
+| Projekte mit Änderungen zuerst | Zeigt über den Kategorien den Block „Mit Änderungen“, A bis Z; ausgeblendet, wenn leer. Die Projekte fehlen währenddessen in ihrer Kategorie, abschaltbar in den Einstellungen |
 | Scrollposition | Ein Neuaufbau zeigt den oberen Teil und behält die Auswahl; eine Prüfung ohne neue Reihenfolge lässt die Liste stehen |
 | Kategorie-Kopf | Name und Anzahl, auf- und zuklappbar, Zustand wird gespeichert |
 | Projektzeile | Sternchen, Name, Badges. Fehlender Ordner wird rot mit `!` markiert |

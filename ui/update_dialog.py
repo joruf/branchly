@@ -102,6 +102,9 @@ class UpdateWorker(QObject):
 # aborts the whole process); they leave the list when they finish.
 _RETIRED: list[tuple[QThread, QObject | None]] = []
 
+# How long a closing dialog waits for its thread before letting it run on.
+RELEASE_WAIT_MS = 5000
+
 
 def retire_thread(thread: QThread, worker: QObject | None) -> None:
     """
@@ -479,11 +482,19 @@ class UpdateDialog(QDialog):
             None
         """
 
-        if self._thread is not None:
-            self._thread.quit()
-            self._thread.wait(5000)
-            self._thread = None
+        thread = self._thread
+        worker = self._worker
+        self._thread = None
         self._worker = None
+        if thread is None:
+            return
+        thread.quit()
+        if not thread.wait(RELEASE_WAIT_MS):
+            # A request that is still waiting cannot be cancelled. Its late answer
+            # must not reach a closed dialog, and Qt must not destroy the thread.
+            if worker is not None and not self._installing:
+                worker.checked.disconnect(self._on_checked)
+            retire_thread(thread, worker)
 
     def reject(self) -> None:
         """

@@ -22,6 +22,7 @@ from tempfile import TemporaryDirectory
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
     QT_AVAILABLE = True
@@ -480,6 +481,13 @@ class ScrollPositionTests(unittest.TestCase):
         self.sidebar.update_entry(self.entries[5])
 
         self.assertEqual([], rebuilt)
+
+    def test_a_match_in_the_top_block_is_not_reported_as_no_match(self) -> None:
+        self.sidebar._search.setText("p00")
+        self.sidebar.refresh()
+
+        message = i18n.t("sidebar.no_match", query="p00")
+        self.assertEqual([], self.sidebar._tree.findItems(message, Qt.MatchFlag.MatchExactly))
 
     def test_jumping_to_a_project_still_scrolls_to_it(self) -> None:
         self.sidebar.select_key(self.entries[35].key)

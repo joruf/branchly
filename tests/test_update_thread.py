@@ -5,8 +5,10 @@ process down with it.
 
 from __future__ import annotations
 
+import threading
 import time
 import unittest
+from unittest import mock
 
 try:
     from PySide6.QtCore import QObject, QThread
@@ -42,6 +44,36 @@ class RetiredThreadTests(unittest.TestCase):
         while update_dialog._RETIRED and time.monotonic() < deadline:
             self.app.processEvents()
         self.assertEqual([], update_dialog._RETIRED)
+
+    def test_closing_the_dialog_keeps_a_check_that_is_still_waiting(self) -> None:
+        from ui import update_dialog
+
+        release = threading.Event()
+        answer = object()
+
+        def slow_check() -> object:
+            release.wait(5)
+            return answer
+
+        shown: list[object] = []
+        def record(_dialog: object, info: object) -> None:
+            shown.append(info)
+
+        with (
+            mock.patch.object(update_dialog.updater, "check", slow_check),
+            mock.patch.object(update_dialog, "RELEASE_WAIT_MS", 20),
+            mock.patch.object(update_dialog.UpdateDialog, "_show_info", record),
+        ):
+            dialog = update_dialog.UpdateDialog()
+            dialog.reject()
+            self.assertEqual(1, len(update_dialog._RETIRED))
+
+            release.set()
+            deadline = time.monotonic() + 3
+            while update_dialog._RETIRED and time.monotonic() < deadline:
+                self.app.processEvents()
+
+        self.assertEqual(([], []), (update_dialog._RETIRED, shown))
 
 
 if __name__ == "__main__":

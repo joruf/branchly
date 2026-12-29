@@ -196,9 +196,10 @@ zuerst, eigene Reihenfolge.
 Darunter steht der Haken **Projekte mit Änderungen zuerst**. Mit Haken steht
 ganz oben, über den Kategorien, der Block **Mit Änderungen**: alle Projekte aus
 allen Kategorien, die etwas von dir wollen (Konflikte, ungespeicherte Arbeit,
-Commits, die gesendet oder geholt werden wollen), von A bis Z. Jedes steht
-zusätzlich weiterhin in seiner Kategorie. Gibt es nichts zu tun, ist der Block
-ausgeblendet. Innerhalb der Kategorien gilt die Sortierung aus der Auswahlliste.
+Commits, die gesendet oder geholt werden wollen), von A bis Z. Solange es dort
+steht, fehlt es in seiner Kategorie. Soll es zusätzlich dort stehen, schalte in
+den Einstellungen **Projekte mit Änderungen nur oben zeigen, nicht noch einmal
+in ihrer Kategorie** aus. Gibt es nichts zu tun, ist der Block ausgeblendet. Innerhalb der Kategorien gilt die Sortierung aus der Auswahlliste.
 
 Ändert sich die Liste (etwas Neues, andere Reihenfolge, Suche), zeigt sie wieder
 ihren oberen Teil, die Auswahl bleibt erhalten. Ändert eine Prüfung nichts an der

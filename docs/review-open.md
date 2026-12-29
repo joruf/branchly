@@ -1,2 +1,1 @@
-Reviewed up to: 52a058c6bcb25ccf9d6536669a96f00603b8984d
-- fix(sidebar): show the top of the list after updates | design: project list
+Reviewed up to: c48647cffb47aebea196333246ef6d98dd8a75e7
