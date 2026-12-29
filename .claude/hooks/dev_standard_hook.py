@@ -44,9 +44,10 @@ HEAD = re.compile(SAFE + r"[ \t]+([a-z][a-z-]*)(?=[ \t)]|$)")
 GIT_KNOWN = frozenset((
     "add", "apply", "blame", "branch", "cat-file", "check-attr", "check-ignore", "checkout", "clean", "commit", "config",
     "count-objects", "describe", "diff", "diff-tree", "fetch", "for-each-ref", "grep", "help", "init", "log", "ls-files",
-    "ls-tree", "merge-base", "name-rev", "reflog", "remote", "reset", "rev-list", "rev-parse", "shortlog", "show",
+    "ls-tree", "merge-base", "name-rev", "push", "reflog", "remote", "reset", "rev-list", "rev-parse", "shortlog", "show",
     "show-ref", "stash", "status", "switch", "tag", "var", "version", "worktree"))
 GIT_RULES = [
+    (SUB + r"push\b[^\n;&|]*\s[\"']?(?:-[a-zA-Z]*[fd]|--(?:delete|mirror|prune|force)|[+:])", "git push that overwrites or deletes on the remote"),
     (SUB + r"reset\b(?!\s+--\s+\S)", "git reset, except 'git reset -- <file>' to unstage"),
     (SUB + r"clean\b(?![^\n;&|]*(?:\s-[a-zA-Z]*n|--dry-run))", "git clean without -n"),
     (SUB + r"(?:checkout|switch)\b[^\n;&|]*(?:\s--(?=\s|$)|\s\.(?=\s|$)|\s-[a-zA-Z]*[fBC]|--discard-changes|--force)",
@@ -61,7 +62,7 @@ GIT_RULES = [
     (SUB + r"worktree\s+(?:add|remove|move|prune|repair)\b", "git worktree that writes"),
     (GIT + r"[^\n;&|]*(?:--force|--no-verify)", "--force / --no-verify"),
     (r"\bGIT_(?:CONFIG\w*|DIR|WORK_TREE|INDEX_FILE|EXEC_PATH)\b", "git steered through its environment"),
-    (r"\bgh\s+(?:pr\s+(?:create|merge|close)|release\s+(?:create|delete)|repo\s+(?:create|delete))\b",
+    (r"\bgh\s+(?:pr\s+(?:create|merge|close)|release\s+(?:create|delete)|repo\s+delete)\b",
      "gh pr / release / repo"),
 ]
 # The three commit shapes. Blanks and tabs only, so a line break cannot smuggle a second command in. The title takes

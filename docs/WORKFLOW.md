@@ -94,9 +94,11 @@ HARD rules, enforced by the hooks (details in reference 8). They cost no tokens 
 - **H1 The AI commits only through the gate and never discards work.** Allowed forms, each as the whole call from the
   project folder: `git add <file> <file> && git commit -m "<title>"` (PowerShell: `;`), or the two as separate calls.
   Files by path, a one-line Conventional Commits title, and a green check run that covers the files. The hook asks the
-  owner for each call. Reading git calls are free. Push, tag, amend, merge, rebase, reset, restore, stash, clean,
-  `--force`, `--no-verify` and `gh pr create` are blocked. Only the orchestrator commits. Search for text that
-  contains the word git with the search tool, not in the shell.
+  owner for each call. Reading git calls are free. A plain `git push` and `gh repo create` pass without a question, in
+  every permission mode, so push only when the owner asked for it. A push that overwrites or deletes on the remote
+  (`-f`, `+ref`, `:ref`, `--delete`, `--mirror`, `--prune`), tag, amend, merge, rebase, reset, restore, stash, clean,
+  `--force`, `--no-verify`, `gh pr create` and `gh repo delete` are blocked. Only the orchestrator commits. Search for
+  text that contains the word git with the search tool, not in the shell.
 - **H2 External drives are read-only**: network drives, UNC paths, removable media, every non-system drive. On Linux:
   `/media`, `/run/media`, `/mnt`, gvfs mounts and every network mount (nfs, cifs, sshfs).
 - **H3 One check run per batch.** Unchecked changes do not block the end of a turn; the commit gate demands the green

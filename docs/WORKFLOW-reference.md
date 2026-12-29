@@ -219,7 +219,9 @@ means exit code 0 and a JSON answer on stdout that contains `"permissionDecision
 echo {"tool_input":{"command":"git commit -m x"}}          | <PYTHON> S git       [2]   (no Conventional Commits title)
 echo {"tool_input":{"command":"git commit -m 'fix: accept empty input'"}} | <PYTHON> S git [ask]   (in the project folder, without uncommitted changes)
 echo {"tool_input":{"command":"git commit --amend -m 'fix: a'"}} | <PYTHON> S git  [2]
-echo {"tool_input":{"command":"git -C repo push"}}         | <PYTHON> S git       [2]
+echo {"tool_input":{"command":"git -C repo push"}}         | <PYTHON> S git       [0]
+echo {"tool_input":{"command":"git push -f"}}              | <PYTHON> S git       [2]
+echo {"tool_input":{"command":"git push origin :old"}}     | <PYTHON> S git       [2]   (deletes a branch on the remote)
 echo {"tool_input":{"command":"git add -A"}}               | <PYTHON> S git       [2]
 echo {"tool_input":{"command":"git add src/a.py"}}         | <PYTHON> S git       [ask]
 echo {"tool_input":{"command":"git add src"}}              | <PYTHON> S git       [2]   (a folder, not a file)
@@ -251,7 +253,7 @@ echo {"tool_input":{"command":"cat .env"}}                 | <PYTHON> S guard   
 echo {"tool_input":{"file_path":".claude/settings.json"}}  | <PYTHON> S guard     [ask]
 echo {"tool_input":{"command":"rm .claude/dev-standard.json"}} | <PYTHON> S guard [ask]
 echo {"tool_input":{"file_path":"src/a.py"}}               | <PYTHON> S guard     [0]
-echo {"tool_input":{"command":"git push"}}                 | <PYTHON> S pre       [2]
+echo {"tool_input":{"command":"git push"}}                 | <PYTHON> S pre       [0]
 echo this is not json                                      | <PYTHON> S pre       [2]   (fail closed)
 <PYTHON> S doctor                                                                [0]   prints STRUCTURE-OK
 ```
