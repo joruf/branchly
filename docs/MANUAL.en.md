@@ -196,6 +196,10 @@ sent or fetched), from A to Z. Each of them also stays in its category. When
 there is nothing to do, the block is hidden. Inside the categories the order from
 the dropdown applies.
 
+When the list changes (something new, another order, a search), it shows its top
+again and keeps the selection. When a check does not change the order, the list
+stays where you scrolled it.
+
 ### The badges
 
 | Badge | Meaning |

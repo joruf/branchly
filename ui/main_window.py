@@ -651,7 +651,8 @@ class MainWindow(QMainWindow):
         if target:
             entry = self._registry.find(target)
             if entry is not None:
-                self._sidebar.select_key(entry.key)
+                # The list opens at its top, where everything new stands.
+                self._sidebar.select_key(entry.key, reveal=False)
                 self._activate(entry)
                 return
         entries = self._registry.entries

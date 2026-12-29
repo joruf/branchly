@@ -400,5 +400,125 @@ class ShownOrderTests(unittest.TestCase):
         self.assertFalse(AppSettings(attention_only_once=False).normalized().attention_only_once)
 
 
+@requires_qt
+class ScrollPositionTests(unittest.TestCase):
+    """
+    Where a list long enough for a scrollbar stands after it was updated.
+
+    Everything new is on top, so a rebuilt list has to show its top, and a check
+    that moves nothing has to leave the list where the user put it.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.app = QApplication.instance() or QApplication([])
+        i18n.set_language("en")
+
+    def setUp(self) -> None:
+        from models.repository import RepoEntry
+        from services.registry import Registry
+        from ui.sidebar import Sidebar
+
+        base = TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        registry = Registry(Path(base.name) / "repositories.json")
+        self.entries = [RepoEntry(path=Path(base.name) / f"p{i:02}", name=f"p{i:02}") for i in range(40)]
+        registry._entries.extend(self.entries)
+        self.entries[0].status.changed_files = 1
+        self.sidebar = Sidebar(registry, DEFAULT_SORT_MODE, changes_first=True, attention_only_once=True)
+        self.addCleanup(self.sidebar.deleteLater)
+        self.sidebar.resize(300, 500)
+        self.sidebar.show()
+        self.app.processEvents()
+        self.bar = self.sidebar._tree.verticalScrollBar()
+
+    def _scroll_down(self) -> int:
+        self.app.processEvents()
+        self.bar.setValue(self.bar.maximum() // 2)
+        self.assertGreater(self.bar.value(), 0)
+        return self.bar.value()
+
+    def _count_rebuilds(self) -> list[bool]:
+        rebuilt: list[bool] = []
+        real = self.sidebar.refresh
+        self.sidebar.refresh = lambda: (rebuilt.append(True), real())[1]
+        return rebuilt
+
+    def test_something_new_shows_the_top_and_keeps_the_selection(self) -> None:
+        self.sidebar.select_key(self.entries[35].key)
+        self._scroll_down()
+        self.entries[20].status.changed_files = 2
+
+        self.sidebar.resort()
+        self.app.processEvents()
+
+        self.assertEqual(0, self.bar.value())
+        self.assertEqual(self.entries[35].key, self.sidebar.selected_key)
+
+    def test_a_result_for_a_project_in_the_top_block_redraws_in_place(self) -> None:
+        position = self._scroll_down()
+        rebuilt = self._count_rebuilds()
+
+        self.sidebar.update_entry(self.entries[0])
+
+        self.assertEqual(([], position), (rebuilt, self.bar.value()))
+
+    def test_a_check_that_moves_nothing_leaves_the_list_alone(self) -> None:
+        position = self._scroll_down()
+        rebuilt = self._count_rebuilds()
+
+        self.sidebar.resort()
+
+        self.assertEqual(([], position), (rebuilt, self.bar.value()))
+
+    def test_a_search_without_a_match_is_not_rebuilt_by_a_check(self) -> None:
+        self.sidebar._search.setText("nothing like this")
+        self.sidebar.refresh()
+        rebuilt = self._count_rebuilds()
+
+        self.sidebar.resort()
+        self.sidebar.update_entry(self.entries[5])
+
+        self.assertEqual([], rebuilt)
+
+    def test_jumping_to_a_project_still_scrolls_to_it(self) -> None:
+        self.sidebar.select_key(self.entries[35].key)
+        self.app.processEvents()
+
+        self.assertGreater(self.bar.value(), 0)
+
+    def test_the_program_starts_with_the_top_of_the_list(self) -> None:
+        from ui.main_window import MainWindow
+
+        with TemporaryDirectory() as base:
+            os.environ["XDG_CONFIG_HOME"] = str(Path(base) / "config")
+            # Without discovery_offered the empty window would open a modal dialog later.
+            window = MainWindow(
+                AppSettings(
+                    auto_check_minutes=0,
+                    github_enabled=False,
+                    check_updates=False,
+                    discovery_offered=True,
+                    language="en",
+                )
+            )
+            self.addCleanup(window.close)
+            window._switch_scan_timer.stop()
+            window._registry._entries.extend(self.entries)
+            window._activate = lambda _entry: None
+            window._settings.last_repo = self.entries[35].key
+            window._sidebar.refresh()
+
+            window._select_initial_repo()
+            window.resize(1100, 600)
+            window.show()
+            self.app.processEvents()
+
+            bar = window._sidebar._tree.verticalScrollBar()
+            self.assertGreater(bar.maximum(), 0)
+            self.assertEqual(0, bar.value())
+            window._registry._entries.clear()
+
+
 if __name__ == "__main__":
     unittest.main()

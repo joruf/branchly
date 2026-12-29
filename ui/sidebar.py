@@ -645,7 +645,7 @@ class Sidebar(QWidget):
             parent.setExpanded(not self._attention_collapsed or bool(query.strip()))
 
         total_shown = 0
-        hidden = frozenset(entry.key for entry in attention) if self._attention_only_once else frozenset()
+        hidden = self._hidden_in_categories(attention)
         for category, entries in self._registry.grouped(self._sort_mode, query, hidden):
             total_shown += len(entries)
             parent = self._add_group(category.name, entries, self._rows)
@@ -655,9 +655,24 @@ class Sidebar(QWidget):
             parent.setExpanded(not collapsed)
 
         self._suppress_selection = False
-        self._restore_selection()
+        self._restore_selection(reveal=False)
         self.refresh_summary()
         self._update_placeholder(total_shown, query)
+        # What is new stands on top, so a rebuilt list shows its upper end.
+        self._tree.scrollToTop()
+
+    def _hidden_in_categories(self, attention: list[RepoEntry]) -> frozenset[str]:
+        """
+        Names the projects a category leaves out because the top block has them.
+
+        Args:
+            attention: Projects in the block above the categories.
+
+        Returns:
+            frozenset[str]: Registry keys, empty when projects are listed twice.
+        """
+
+        return frozenset(entry.key for entry in attention) if self._attention_only_once else frozenset()
 
     def _attention(self, query: str) -> list[RepoEntry]:
         """
@@ -759,25 +774,21 @@ class Sidebar(QWidget):
         under the cursor. Without this, "projects with changes first" ordered
         the list by what was known at the start, which was nothing, and never by
         what the check found. Called once a check is over, and rebuilds the tree
-        only when something would actually move, keeping the scroll position and
-        the selection.
+        only when something would actually move. A rebuilt list shows its top and
+        keeps the selection; otherwise it stays where the user scrolled it.
 
         Returns:
             None
         """
 
         query = self._search.text()
-        groups = self._registry.grouped(self._sort_mode, query)
-        wanted = [(category.name, [entry.key for entry in entries]) for category, entries in groups]
         attention = self._attention(query)
+        groups = self._registry.grouped(self._sort_mode, query, self._hidden_in_categories(attention))
+        wanted = [(category.name, [entry.key for entry in entries]) for category, entries in groups]
         if attention:
             wanted.insert(0, (ATTENTION_GROUP, [entry.key for entry in attention]))
-        if wanted == self._shown_order():
-            return
-        bar = self._tree.verticalScrollBar()
-        position = bar.value()
-        self.refresh()
-        bar.setValue(position)
+        if wanted != self._shown_order():
+            self.refresh()
 
     def _shown_order(self) -> list[tuple[str, list[str]]]:
         """
@@ -791,11 +802,15 @@ class Sidebar(QWidget):
         shown: list[tuple[str, list[str]]] = []
         for index in range(self._tree.topLevelItemCount()):
             parent = self._tree.topLevelItem(index)
+            category = parent.data(0, _ROLE_CATEGORY)
+            if category is None:
+                # A placeholder line such as "no match" is not a group.
+                continue
             keys = [
                 str(parent.child(row).data(0, _ROLE_ENTRY_KEY))
                 for row in range(parent.childCount())
             ]
-            shown.append((str(parent.data(0, _ROLE_CATEGORY)), keys))
+            shown.append((str(category), keys))
         return shown
 
     def set_busy(self, keys: set[str], glyph: str) -> None:
@@ -830,34 +845,37 @@ class Sidebar(QWidget):
             None
         """
 
-        row = self._rows.get(entry.key)
-        if row is None:
-            self.refresh()
+        rows = [group[entry.key] for group in (self._rows, self._attention_rows) if entry.key in group]
+        if not rows:
+            self.resort()
             return
-        row.update_entry(entry)
-        if entry.key in self._attention_rows:
-            self._attention_rows[entry.key].update_entry(entry)
+        for row in rows:
+            row.update_entry(entry)
 
-    def select_key(self, key: str) -> None:
+    def select_key(self, key: str, reveal: bool = True) -> None:
         """
         Selects a project by registry key.
 
         Args:
             key: Key to select.
+            reveal: Whether the list scrolls to the project.
 
         Returns:
             None
         """
 
         self._selected_key = key
-        self._restore_selection()
+        self._restore_selection(reveal)
 
-    def _restore_selection(self) -> None:
+    def _restore_selection(self, reveal: bool) -> None:
         """
         Re-selects the remembered project after a rebuild.
 
         A project with changes is listed twice. The row in the same block as
         before is taken, or the list would jump under the cursor.
+
+        Args:
+            reveal: Whether the list scrolls to the selected row.
 
         Returns:
             None
@@ -882,7 +900,10 @@ class Sidebar(QWidget):
             matches[0][1],
         )
         self._suppress_selection = True
+        # Without this Qt scrolls to the row, at the latest when the list is shown.
+        self._tree.setAutoScroll(reveal)
         self._tree.setCurrentItem(wanted)
+        self._tree.setAutoScroll(True)
         self._suppress_selection = False
 
     # ------------------------------------------------------------------ events

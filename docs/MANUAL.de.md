@@ -200,6 +200,10 @@ Commits, die gesendet oder geholt werden wollen), von A bis Z. Jedes steht
 zusätzlich weiterhin in seiner Kategorie. Gibt es nichts zu tun, ist der Block
 ausgeblendet. Innerhalb der Kategorien gilt die Sortierung aus der Auswahlliste.
 
+Ändert sich die Liste (etwas Neues, andere Reihenfolge, Suche), zeigt sie wieder
+ihren oberen Teil, die Auswahl bleibt erhalten. Ändert eine Prüfung nichts an der
+Reihenfolge, bleibt die Liste dort, wohin du gescrollt hast.
+
 ### Die Badges
 
 | Badge | Bedeutung |

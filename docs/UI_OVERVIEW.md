@@ -33,6 +33,7 @@
 | Suchfeld | Filtert Name und Pfad, auch in zugeklappten Kategorien |
 | Sortierung | Fünf Ordnungen; Favoriten stehen immer oben |
 | Projekte mit Änderungen zuerst | Zeigt über den Kategorien den Block „Mit Änderungen“, A bis Z; ausgeblendet, wenn leer. Die Projekte bleiben zusätzlich in ihrer Kategorie |
+| Scrollposition | Ein Neuaufbau zeigt den oberen Teil und behält die Auswahl; eine Prüfung ohne neue Reihenfolge lässt die Liste stehen |
 | Kategorie-Kopf | Name und Anzahl, auf- und zuklappbar, Zustand wird gespeichert |
 | Projektzeile | Sternchen, Name, Badges. Fehlender Ordner wird rot mit `!` markiert |
 | Tooltip der Zeile | `repo_tooltip()`: Name, Serveradresse, lokaler Pfad, Prüfzeitpunkt |
